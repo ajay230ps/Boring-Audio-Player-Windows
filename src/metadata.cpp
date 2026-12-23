@@ -107,7 +107,6 @@ TrackMetadata extractFromFile(const std::wstring& filePath) {
                 meta.sampleRateHz = props->sampleRate();
                 meta.bitrateKbps = props->bitrate();
 
-                // Extract bit depth for lossless codecs and detect actual inner codec for MP4/M4A
                 if (auto* flacP = dynamic_cast<TagLib::FLAC::Properties*>(props)) {
                     meta.bitsPerSample = flacP->bitsPerSample();
                 } else if (auto* wavP = dynamic_cast<TagLib::RIFF::WAV::Properties*>(props)) {
@@ -149,7 +148,6 @@ TrackMetadata extractFromFile(const std::wstring& filePath) {
                 }
             }
 
-            // Unified TagLib 2.x embedded cover art extraction
             if (auto* file = ref.file()) {
                 auto pictures = file->complexProperties("PICTURE");
                 if (!pictures.isEmpty()) {
@@ -184,7 +182,7 @@ TrackMetadata extractFromFile(const std::wstring& filePath) {
             }
         }
     } catch (...) {
-        // Fallback gracefully for raw streams TagLib doesn't parse (e.g. raw AC3, DTS)
+        // Fallback gracefully for raw streams TagLib doesn't parse
     }
 
     if (meta.title.empty()) {

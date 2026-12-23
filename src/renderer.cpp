@@ -171,12 +171,13 @@ void Renderer::createTextFormats() {
         }
     };
 
-    makeFmt(displayFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 16.0f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, titleFmt_);
-    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_REGULAR, 12.0f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
-    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.2f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
-    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_REGULAR, 10.5f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeLeftFmt_);
-    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_REGULAR, 10.5f, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeRightFmt_);
-    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.5f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
+    makeFmt(displayFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 16.0f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, titleFmt_);
+    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_REGULAR, 12.2f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
+    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.0f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
+    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_REGULAR, 10.2f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeLeftFmt_);
+    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_REGULAR, 10.2f, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeRightFmt_);
+    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.4f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
+    makeFmt(bodyFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.6f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, smallValFmt_);
     makeFmt(bodyFont, DWRITE_FONT_WEIGHT_BOLD, 7.6f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
 }
 
@@ -213,14 +214,14 @@ void Renderer::setAlbumArt(const std::vector<uint8_t>& imageBytes) {
 
     UINT w = 0, h = 0;
     frame->GetSize(&w, &h);
-    UINT targetW = 344, targetH = 344;
+    UINT targetW = 256, targetH = 256;
     if (w > 0 && h > 0) {
         if (w >= h) {
-            targetW = 344;
-            targetH = std::max(1u, static_cast<UINT>(344.0 * h / w));
+            targetW = 256;
+            targetH = std::max(1u, static_cast<UINT>(256.0 * h / w));
         } else {
-            targetH = 344;
-            targetW = std::max(1u, static_cast<UINT>(344.0 * w / h));
+            targetH = 256;
+            targetW = std::max(1u, static_cast<UINT>(256.0 * w / h));
         }
     }
     if (FAILED(scaler->Initialize(frame.Get(), targetW, targetH, WICBitmapInterpolationModeHighQualityCubic))) {
@@ -269,8 +270,25 @@ std::wstring Renderer::formatSpeed(double speed) {
     return buf;
 }
 
+// Two-half scale so 1.0x sits at the EXACT 50% midpoint of the speed slider (0.25x..1.0x | 1.0x..2.0x)
+double Renderer::speedToRatio(double speed) {
+    double s = std::clamp(speed, 0.25, 2.00);
+    if (s <= 1.0) {
+        return ((s - 0.25) / 0.75) * 0.5;
+    }
+    return 0.5 + ((s - 1.0) / 1.0) * 0.5;
+}
+
+double Renderer::speedFromX(float dipX) const {
+    auto r = speedSliderTrack();
+    double ratio = std::clamp(static_cast<double>(dipX - r.left) / static_cast<double>(r.right - r.left), 0.0, 1.0);
+    if (ratio <= 0.5) {
+        return 0.25 + (ratio / 0.5) * 0.75;
+    }
+    return 1.0 + ((ratio - 0.5) / 0.5) * 1.0;
+}
+
 UiHit Renderer::hitTest(float dipX, float dipY, bool speedPopoverOpen, bool volumePopoverOpen) const {
-    // Open popovers always take top hit-test priority
     if (speedPopoverOpen && ptInRect(dipX, dipY, speedPopoverRect())) {
         if (ptInRect(dipX, dipY, speedSliderHit())) return UiHit::SpeedSlider;
         return UiHit::SpeedPopoverBg;
@@ -302,23 +320,19 @@ double Renderer::volumeRatioFromX(float dipX) const {
     return std::clamp(static_cast<double>(dipX - r.left) / static_cast<double>(r.right - r.left), 0.0, 1.0);
 }
 
-double Renderer::speedFromX(float dipX) const {
-    auto r = speedSliderTrack();
-    double ratio = std::clamp(static_cast<double>(dipX - r.left) / static_cast<double>(r.right - r.left), 0.0, 1.0);
-    return 0.25 + ratio * 1.75; // 0.25x to 2.00x
-}
-
 void Renderer::drawSeek10Icon(float cx, float cy, bool forward, D2D1_COLOR_F color) {
     brush_->SetColor(color);
     const float rad = 9.0f;
 
-    // Circular arc (open near top where arrowhead sits)
+    // Exact mirror-symmetric 315-degree large arcs strictly centered at (cx, cy):
+    // +10s: -45 deg (1:30) clockwise -> -90 deg (12:00) [315 deg sweep]
+    // -10s: -135 deg (10:30) counter-clockwise -> -90 deg (12:00) [315 deg sweep]
     ComPtr<ID2D1PathGeometry> arcGeo;
     if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&arcGeo))) {
         ComPtr<ID2D1GeometrySink> sink;
         if (SUCCEEDED(arcGeo->Open(&sink))) {
-            float startDeg = forward ? -42.0f : -138.0f;
-            float endDeg = forward ? 255.0f : 165.0f;
+            float startDeg = forward ? -45.0f : -135.0f;
+            float endDeg = -90.0f;
             float sRad = startDeg * kPi / 180.0f;
             float eRad = endDeg * kPi / 180.0f;
 
@@ -339,24 +353,23 @@ void Renderer::drawSeek10Icon(float cx, float cy, bool forward, D2D1_COLOR_F col
         }
     }
 
-    // Crisp arrowhead at top of circle
+    // Crisp horizontal arrowhead right at 12 o'clock pointing into the gap
     ComPtr<ID2D1PathGeometry> headGeo;
     if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&headGeo))) {
         ComPtr<ID2D1GeometrySink> sink;
         if (SUCCEEDED(headGeo->Open(&sink))) {
             float dir = forward ? 1.0f : -1.0f;
-            float tipX = cx + dir * 2.2f;
-            float tipY = cy - rad;
-            sink->BeginFigure(D2D1::Point2F(tipX + dir * 3.2f, tipY + 0.8f), D2D1_FIGURE_BEGIN_FILLED);
-            sink->AddLine(D2D1::Point2F(tipX - dir * 1.4f, tipY - 2.6f));
-            sink->AddLine(D2D1::Point2F(tipX - dir * 1.2f, tipY + 2.8f));
+            float ax = cx;
+            float ay = cy - rad;
+            sink->BeginFigure(D2D1::Point2F(ax + dir * 4.0f, ay), D2D1_FIGURE_BEGIN_FILLED);
+            sink->AddLine(D2D1::Point2F(ax - dir * 1.2f, ay - 3.0f));
+            sink->AddLine(D2D1::Point2F(ax - dir * 1.2f, ay + 3.0f));
             sink->EndFigure(D2D1_FIGURE_END_CLOSED);
             sink->Close();
             d2dContext_->FillGeometry(headGeo.Get(), brush_.Get());
         }
     }
 
-    // Centered "10" inside circle
     if (tenFmt_) {
         d2dContext_->DrawText(
             L"10", 2, tenFmt_.Get(),
@@ -369,7 +382,6 @@ void Renderer::drawGaugeIcon(float cx, float cy, D2D1_COLOR_F color) {
     brush_->SetColor(color);
     const float rad = 6.2f;
 
-    // Semicircular speedometer dial arc (from 150 deg to 30 deg clockwise over top)
     ComPtr<ID2D1PathGeometry> arcGeo;
     if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&arcGeo))) {
         ComPtr<ID2D1GeometrySink> sink;
@@ -392,7 +404,6 @@ void Renderer::drawGaugeIcon(float cx, float cy, D2D1_COLOR_F color) {
         }
     }
 
-    // Needle + pivot dot
     d2dContext_->DrawLine(
         D2D1::Point2F(cx, cy + 1.8f),
         D2D1::Point2F(cx + 3.2f, cy - 2.4f),
@@ -465,13 +476,11 @@ void Renderer::render(const UiModel& model) {
     const D2D1_COLOR_F pillBg = dark ? rgba(255, 255, 255, 0.09f) : rgba(0, 0, 0, 0.06f);
     const D2D1_COLOR_F hoverBg = dark ? rgba(255, 255, 255, 0.14f) : rgba(0, 0, 0, 0.09f);
     const D2D1_COLOR_F closeHoverBg = rgba(220, 53, 69, 0.88f);
-    const D2D1_COLOR_F popoverBg = dark ? rgba(32, 36, 44, 0.96f) : rgba(252, 253, 255, 0.97f);
-    const D2D1_COLOR_F popoverBorder = dark ? rgba(255, 255, 255, 0.15f) : rgba(0, 0, 0, 0.10f);
+    const D2D1_COLOR_F popoverBg = dark ? rgba(32, 36, 44, 0.97f) : rgba(252, 253, 255, 0.98f);
+    const D2D1_COLOR_F popoverBorder = dark ? rgba(255, 255, 255, 0.16f) : rgba(0, 0, 0, 0.11f);
 
     d2dContext_->BeginDraw();
     d2dContext_->SetTransform(D2D1::Matrix3x2F::Identity());
-
-    // Pure transparent clear so native Windows 11 DWM Acrylic renders cleanly with zero double-tinting
     d2dContext_->Clear(D2D1::ColorF(0, 0, 0, 0));
 
     if (!model.acrylicActive) {
@@ -479,7 +488,7 @@ void Renderer::render(const UiModel& model) {
         d2dContext_->FillRectangle(D2D1::RectF(0.0f, 0.0f, kCardWidth, kCardHeight), brush_.Get());
     }
 
-    // 1. Top-right Minimal Window Controls (top-left is intentionally clean & empty)
+    // 1. Top-right Minimal Window Controls
     auto drawTopBtn = [&](const D2D1_RECT_F& r, bool hovered, bool isClose) {
         const float cx = (r.left + r.right) * 0.5f;
         const float cy = (r.top + r.bottom) * 0.5f;
@@ -500,24 +509,9 @@ void Renderer::render(const UiModel& model) {
     drawTopBtn(minBtnRect(), model.hovered == UiHit::MinimizeBtn, false);
     drawTopBtn(closeBtnRect(), model.hovered == UiHit::CloseBtn, true);
 
-    // 2. Centered Top Metadata: Title + Single-Line Artist · Album
-    const std::wstring titleText = model.title.empty() ? L"Boring Audio Player" : model.title;
-    if (titleFmt_) {
-        brush_->SetColor(textPrimary);
-        d2dContext_->DrawText(
-            titleText.c_str(), static_cast<UINT32>(titleText.size()),
-            titleFmt_.Get(), D2D1::RectF(56.0f, 20.0f, 344.0f, 44.0f), brush_.Get());
-    }
-    if (subFmt_ && !model.subtitle.empty()) {
-        brush_->SetColor(textSecondary);
-        d2dContext_->DrawText(
-            model.subtitle.c_str(), static_cast<UINT32>(model.subtitle.size()),
-            subFmt_.Get(), D2D1::RectF(24.0f, 45.0f, 376.0f, 64.0f), brush_.Get());
-    }
-
-    // 3. Large Centered 172x172 Rounded Album Cover Art
+    // 2. Left Album Art (108x108 at x=24..132, y=24..132, exact vertical center y=78.0)
     const D2D1_RECT_F aRect = artRect();
-    const D2D1_ROUNDED_RECT aRounded = D2D1::RoundedRect(aRect, 14.0f, 14.0f);
+    const D2D1_ROUNDED_RECT aRounded = D2D1::RoundedRect(aRect, 12.0f, 12.0f);
 
     ComPtr<ID2D1RoundedRectangleGeometry> artClipGeo;
     if (SUCCEEDED(d2dFactory_->CreateRoundedRectangleGeometry(aRounded, &artClipGeo))) {
@@ -543,9 +537,9 @@ void Renderer::render(const UiModel& model) {
                 brush_->SetColor(accent);
                 const float cx = (aRect.left + aRect.right) * 0.5f;
                 const float cy = (aRect.top + aRect.bottom) * 0.5f;
-                d2dContext_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx - 12.0f, cy + 18.0f), 11.0f, 8.0f), brush_.Get());
-                d2dContext_->DrawLine(D2D1::Point2F(cx - 2.0f, cy + 18.0f), D2D1::Point2F(cx - 2.0f, cy - 24.0f), brush_.Get(), 3.6f);
-                d2dContext_->DrawLine(D2D1::Point2F(cx - 2.0f, cy - 24.0f), D2D1::Point2F(cx + 22.0f, cy - 15.0f), brush_.Get(), 4.4f);
+                d2dContext_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx - 8.5f, cy + 12.5f), 8.0f, 5.8f), brush_.Get());
+                d2dContext_->DrawLine(D2D1::Point2F(cx - 1.5f, cy + 12.5f), D2D1::Point2F(cx - 1.5f, cy - 16.5f), brush_.Get(), 2.8f);
+                d2dContext_->DrawLine(D2D1::Point2F(cx - 1.5f, cy - 16.5f), D2D1::Point2F(cx + 15.0f, cy - 10.5f), brush_.Get(), 3.4f);
             }
 
             d2dContext_->PopLayer();
@@ -555,15 +549,29 @@ void Renderer::render(const UiModel& model) {
     brush_->SetColor(dark ? rgba(255, 255, 255, 0.14f) : rgba(0, 0, 0, 0.09f));
     d2dContext_->DrawRoundedRectangle(aRounded, brush_.Get(), 1.0f);
 
-    // 4. Centered Audio Info Pill directly below album art (Type · Bit Depth · Sample Rate · Bitrate)
+    // 3. Right Song Tag Stack — vertically middle-aligned with Album Art (both centered at y=78.0!)
+    //    Title (39..61) + Artist · Album (65..83) + Audio Spec Pill (95..117) -> center = (39+117)/2 = 78.0
+    const std::wstring titleText = model.title.empty() ? L"Boring Audio Player" : model.title;
+    if (titleFmt_) {
+        brush_->SetColor(textPrimary);
+        d2dContext_->DrawText(
+            titleText.c_str(), static_cast<UINT32>(titleText.size()),
+            titleFmt_.Get(), D2D1::RectF(148.0f, 39.0f, 436.0f, 61.0f), brush_.Get());
+    }
+    if (subFmt_ && !model.subtitle.empty()) {
+        brush_->SetColor(textSecondary);
+        d2dContext_->DrawText(
+            model.subtitle.c_str(), static_cast<UINT32>(model.subtitle.size()),
+            subFmt_.Get(), D2D1::RectF(148.0f, 65.0f, 436.0f, 83.0f), brush_.Get());
+    }
     if (techFmt_ && !model.techInfoLine.empty()) {
         ComPtr<IDWriteTextLayout> layout;
-        float textWidth = 180.0f;
+        float textWidth = 150.0f;
         if (SUCCEEDED(dwriteFactory_->CreateTextLayout(
                 model.techInfoLine.c_str(),
                 static_cast<UINT32>(model.techInfoLine.size()),
                 techFmt_.Get(),
-                332.0f,
+                272.0f,
                 22.0f,
                 &layout)) && layout) {
             DWRITE_TEXT_METRICS metrics{};
@@ -572,26 +580,24 @@ void Renderer::render(const UiModel& model) {
             }
         }
 
-        float pillW = std::clamp(textWidth + 24.0f, 64.0f, 352.0f);
-        float px1 = (kCardWidth - pillW) * 0.5f;
-        float px2 = px1 + pillW;
-        D2D1_RECT_F pillR = D2D1::RectF(px1, 258.0f, px2, 280.0f);
+        float pillW = std::clamp(textWidth + 20.0f, 58.0f, 288.0f);
+        D2D1_RECT_F pillR = D2D1::RectF(148.0f, 95.0f, 148.0f + pillW, 117.0f);
 
         brush_->SetColor(pillBg);
-        d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(pillR, 7.0f, 7.0f), brush_.Get());
+        d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(pillR, 6.5f, 6.5f), brush_.Get());
 
         brush_->SetColor(textSecondary);
         d2dContext_->DrawText(
             model.techInfoLine.c_str(), static_cast<UINT32>(model.techInfoLine.size()),
-            techFmt_.Get(), D2D1::RectF(px1 + 8.0f, 258.0f, px2 - 8.0f, 280.0f), brush_.Get());
+            techFmt_.Get(), D2D1::RectF(pillR.left + 8.0f, pillR.top, pillR.right - 8.0f, pillR.bottom), brush_.Get());
     }
 
-    // 5. Full-Width Clean Seekbar + Stacked Start / End Timestamps
+    // 4. Full-Width Clean Seekbar + Stacked Start / End Timestamps
     {
         D2D1_RECT_F sRect = seekTrackRect();
         const bool active = (model.hovered == UiHit::SeekBar || model.scrubbingSeek);
         const float midY = (sRect.top + sRect.bottom) * 0.5f;
-        const float halfH = active ? 2.8f : 2.1f;
+        const float halfH = active ? 2.7f : 2.1f;
         D2D1_RECT_F bar = D2D1::RectF(sRect.left, midY - halfH, sRect.right, midY + halfH);
 
         brush_->SetColor(trackBg);
@@ -605,11 +611,11 @@ void Renderer::render(const UiModel& model) {
             d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(fillBar, halfH, halfH), brush_.Get());
         }
 
-        const float thumbR = active ? 6.2f : 5.0f;
+        const float thumbR = active ? 6.0f : 4.9f;
         brush_->SetColor(active ? accentHover : accent);
         d2dContext_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(fillRight, midY), thumbR, thumbR), brush_.Get());
         brush_->SetColor(rgba(255, 255, 255, 0.94f));
-        d2dContext_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(fillRight, midY), thumbR - 0.9f, thumbR - 0.9f), brush_.Get(), 1.4f);
+        d2dContext_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(fillRight, midY), thumbR - 0.9f, thumbR - 0.9f), brush_.Get(), 1.35f);
     }
 
     if (timeLeftFmt_ && timeRightFmt_) {
@@ -618,14 +624,14 @@ void Renderer::render(const UiModel& model) {
         brush_->SetColor(textTertiary);
         d2dContext_->DrawText(
             elapsedStr.c_str(), static_cast<UINT32>(elapsedStr.size()),
-            timeLeftFmt_.Get(), D2D1::RectF(24.0f, 309.0f, 110.0f, 326.0f), brush_.Get());
+            timeLeftFmt_.Get(), D2D1::RectF(24.0f, 163.0f, 110.0f, 179.0f), brush_.Get());
         d2dContext_->DrawText(
             totalStr.c_str(), static_cast<UINT32>(totalStr.size()),
-            timeRightFmt_.Get(), D2D1::RectF(290.0f, 309.0f, 376.0f, 326.0f), brush_.Get());
+            timeRightFmt_.Get(), D2D1::RectF(350.0f, 163.0f, 436.0f, 179.0f), brush_.Get());
     }
 
-    // 6. Symmetrical Bottom Control Row
-    // 6a. Left: Speed Pill ([gauge] 1.0x)
+    // 5. Symmetrical Bottom Control Row (row_cy = 212)
+    // 5a. Left: Speed Pill (cx = 78.0, exact center below Speed Popover!)
     {
         const D2D1_RECT_F sBtn = speedBtnRect();
         const bool highlight = model.speedPopoverOpen || std::abs(model.speed - 1.0) > 0.01;
@@ -644,7 +650,7 @@ void Renderer::render(const UiModel& model) {
         }
     }
 
-    // 6b. Center-Left: -10s Button
+    // 5b. Center-Left: -10s Button (fixed mirror-symmetric arc centered at cx=172, cy=212)
     {
         const D2D1_RECT_F bRect = back10BtnRect();
         const float cx = (bRect.left + bRect.right) * 0.5f;
@@ -656,7 +662,7 @@ void Renderer::render(const UiModel& model) {
         drawSeek10Icon(cx, cy, false, model.hovered == UiHit::SeekBack10Btn ? textPrimary : textSecondary);
     }
 
-    // 6c. Exact Center: Pixel Blue Play / Pause Pill (56x40)
+    // 5c. Exact Center: Pixel Blue Play / Pause Pill (cx = 230, cy = 212)
     {
         const D2D1_RECT_F pRect = playBtnRect();
         const float cx = (pRect.left + pRect.right) * 0.5f;
@@ -689,7 +695,7 @@ void Renderer::render(const UiModel& model) {
         }
     }
 
-    // 6d. Center-Right: +10s Button
+    // 5d. Center-Right: +10s Button (cx = 288, cy = 212)
     {
         const D2D1_RECT_F fRect = fwd10BtnRect();
         const float cx = (fRect.left + fRect.right) * 0.5f;
@@ -701,7 +707,7 @@ void Renderer::render(const UiModel& model) {
         drawSeek10Icon(cx, cy, true, model.hovered == UiHit::SeekFwd10Btn ? textPrimary : textSecondary);
     }
 
-    // 6e. Exact Opposite Right: Volume Icon (slider hidden until clicked)
+    // 5e. Right: Volume Icon (cx = 382.0, exact center below Volume Popover!)
     {
         const D2D1_RECT_F vBtn = volBtnRect();
         const float cx = (vBtn.left + vBtn.right) * 0.5f;
@@ -717,7 +723,7 @@ void Renderer::render(const UiModel& model) {
         drawSpeakerIcon(cx, cy, model.volume, model.muted, fg);
     }
 
-    // 7. Click-to-Reveal Hidden Popover: Playback Speed Slider (0.25x - 2.0x)
+    // 6. Horizontal Speed Slider Popover — centered directly above Speed Icon (cx = 78.0)
     if (model.speedPopoverOpen) {
         const D2D1_RECT_F pop = speedPopoverRect();
         const D2D1_ROUNDED_RECT popRR = D2D1::RoundedRect(pop, 10.0f, 10.0f);
@@ -729,18 +735,18 @@ void Renderer::render(const UiModel& model) {
         const D2D1_RECT_F tr = speedSliderTrack();
         const float midY = (tr.top + tr.bottom) * 0.5f;
         const bool active = (model.hovered == UiHit::SpeedSlider || model.scrubbingSpeed);
-        const float hh = active ? 2.4f : 1.9f;
+        const float hh = active ? 2.3f : 1.9f;
         D2D1_RECT_F bar = D2D1::RectF(tr.left, midY - hh, tr.right, midY + hh);
 
         brush_->SetColor(trackBg);
         d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(bar, hh, hh), brush_.Get());
 
-        // Subtle 1.0x tick mark on track
-        float x10 = bar.left + static_cast<float>((bar.right - bar.left) * ((1.0 - 0.25) / 1.75));
+        // Center notch at exact 50% (1.0x)
+        float xMid = (bar.left + bar.right) * 0.5f;
         brush_->SetColor(textTertiary);
-        d2dContext_->DrawLine(D2D1::Point2F(x10, midY - 4.5f), D2D1::Point2F(x10, midY + 4.5f), brush_.Get(), 1.0f);
+        d2dContext_->DrawLine(D2D1::Point2F(xMid, midY - 4.5f), D2D1::Point2F(xMid, midY + 4.5f), brush_.Get(), 1.0f);
 
-        double ratio = std::clamp((model.speed - 0.25) / 1.75, 0.0, 1.0);
+        double ratio = speedToRatio(model.speed);
         float fillRight = bar.left + static_cast<float>((bar.right - bar.left) * ratio);
         if (fillRight > bar.left + 0.5f) {
             brush_->SetColor(accent);
@@ -748,22 +754,22 @@ void Renderer::render(const UiModel& model) {
                 D2D1::RoundedRect(D2D1::RectF(bar.left, bar.top, fillRight, bar.bottom), hh, hh), brush_.Get());
         }
 
-        const float thumbR = active ? 5.6f : 4.8f;
+        const float thumbR = active ? 5.4f : 4.7f;
         brush_->SetColor(active ? accentHover : accent);
         d2dContext_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(fillRight, midY), thumbR, thumbR), brush_.Get());
         brush_->SetColor(rgba(255, 255, 255, 0.94f));
-        d2dContext_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(fillRight, midY), thumbR - 0.8f, thumbR - 0.8f), brush_.Get(), 1.3f);
+        d2dContext_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(fillRight, midY), thumbR - 0.8f, thumbR - 0.8f), brush_.Get(), 1.25f);
 
-        if (pillFmt_) {
+        if (smallValFmt_) {
             std::wstring spStr = formatSpeed(model.speed);
             brush_->SetColor(textPrimary);
             d2dContext_->DrawText(
                 spStr.c_str(), static_cast<UINT32>(spStr.size()),
-                pillFmt_.Get(), D2D1::RectF(tr.right + 6.0f, pop.top, pop.right - 6.0f, pop.bottom), brush_.Get());
+                smallValFmt_.Get(), D2D1::RectF(tr.right + 4.0f, pop.top, pop.right - 4.0f, pop.bottom), brush_.Get());
         }
     }
 
-    // 8. Click-to-Reveal Hidden Popover: Volume Slider (0% - 100%)
+    // 7. Horizontal Volume Slider Popover — centered directly above Volume Icon (cx = 382.0)
     if (model.volumePopoverOpen) {
         const D2D1_RECT_F pop = volPopoverRect();
         const D2D1_ROUNDED_RECT popRR = D2D1::RoundedRect(pop, 10.0f, 10.0f);
@@ -775,7 +781,7 @@ void Renderer::render(const UiModel& model) {
         const D2D1_RECT_F tr = volSliderTrack();
         const float midY = (tr.top + tr.bottom) * 0.5f;
         const bool active = (model.hovered == UiHit::VolumeSlider || model.scrubbingVolume);
-        const float hh = active ? 2.4f : 1.9f;
+        const float hh = active ? 2.3f : 1.9f;
         D2D1_RECT_F bar = D2D1::RectF(tr.left, midY - hh, tr.right, midY + hh);
 
         brush_->SetColor(trackBg);
@@ -789,19 +795,19 @@ void Renderer::render(const UiModel& model) {
                 D2D1::RoundedRect(D2D1::RectF(bar.left, bar.top, fillRight, bar.bottom), hh, hh), brush_.Get());
         }
 
-        const float thumbR = active ? 5.6f : 4.8f;
+        const float thumbR = active ? 5.4f : 4.7f;
         brush_->SetColor(active ? accentHover : accent);
         d2dContext_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(fillRight, midY), thumbR, thumbR), brush_.Get());
         brush_->SetColor(rgba(255, 255, 255, 0.94f));
-        d2dContext_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(fillRight, midY), thumbR - 0.8f, thumbR - 0.8f), brush_.Get(), 1.3f);
+        d2dContext_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(fillRight, midY), thumbR - 0.8f, thumbR - 0.8f), brush_.Get(), 1.25f);
 
-        if (pillFmt_) {
+        if (smallValFmt_) {
             int pct = model.muted ? 0 : static_cast<int>(std::lround(model.volume));
             std::wstring vStr = std::to_wstring(pct) + L"%";
             brush_->SetColor(textPrimary);
             d2dContext_->DrawText(
                 vStr.c_str(), static_cast<UINT32>(vStr.size()),
-                pillFmt_.Get(), D2D1::RectF(tr.right + 6.0f, pop.top, pop.right - 6.0f, pop.bottom), brush_.Get());
+                smallValFmt_.Get(), D2D1::RectF(tr.right + 4.0f, pop.top, pop.right - 4.0f, pop.bottom), brush_.Get());
         }
     }
 

@@ -113,7 +113,6 @@ bool AudioEngine::initialize(HWND notifyHwnd, UINT wakeupMsg, std::wstring& outE
         return false;
     }
 
-    // Strictly isolated, audio-only, fast startup (never reads global mpv.conf)
     p_mpv_set_option_string_(mpv_, "config", "no");
     p_mpv_set_option_string_(mpv_, "load-scripts", "no");
     p_mpv_set_option_string_(mpv_, "ytdl", "no");
@@ -248,8 +247,7 @@ void AudioEngine::toggleMute() {
 void AudioEngine::setSpeed(double speed) {
     if (!mpv_) return;
     double clamped = std::clamp(speed, kMinSpeed, kMaxSpeed);
-    // Snap cleanly to 0.05 increments so 0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0 are exact
-    clamped = std::round(clamped * 20.0) / 20.0;
+    clamped = std::round(clamped * 20.0) / 20.0; // Clean 0.05x steps
     clamped = std::clamp(clamped, kMinSpeed, kMaxSpeed);
     p_mpv_set_property_async_(mpv_, 0, "speed", MPV_FORMAT_DOUBLE, &clamped);
     state_.speed = clamped;

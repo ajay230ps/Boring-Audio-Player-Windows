@@ -81,14 +81,14 @@ bool PopupWindow::create(HINSTANCE hInstance, const std::wstring& initialFilePat
     wc.lpszClassName = kWindowClass;
     RegisterClassExW(&wc);
 
-    // WS_POPUP | WS_THICKFRAME (WITHOUT WS_CAPTION!) gives genuine Windows 11 DWM Acrylic blur,
-    // native rounded corners, and drop shadow while drawing ZERO duplicate OS caption buttons!
+    // WS_POPUP | WS_THICKFRAME (without WS_CAPTION) gives true Windows 11 Acrylic + rounded corners
+    // with zero duplicate OS caption buttons.
     hwnd_ = CreateWindowExW(
         WS_EX_NOREDIRECTIONBITMAP | WS_EX_APPWINDOW,
         kWindowClass,
         L"Boring Audio Player",
         WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_SYSMENU,
-        CW_USEDEFAULT, CW_USEDEFAULT, 400, 412,
+        CW_USEDEFAULT, CW_USEDEFAULT, 460, 252,
         nullptr, nullptr, hInstance, this);
 
     if (!hwnd_) {
@@ -588,7 +588,6 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         float dipY = static_cast<float>(GET_Y_LPARAM(lParam)) / dpiScale_;
         UiHit hit = renderer_.hitTest(dipX, dipY, ui_.speedPopoverOpen, ui_.volumePopoverOpen);
 
-        // Close open popovers when clicking outside them
         if (ui_.speedPopoverOpen &&
             hit != UiHit::SpeedBtn && hit != UiHit::SpeedPopoverBg && hit != UiHit::SpeedSlider) {
             ui_.speedPopoverOpen = false;

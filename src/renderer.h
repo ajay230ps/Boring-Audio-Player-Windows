@@ -52,8 +52,11 @@ struct UiModel {
 
 class Renderer {
 public:
-    static constexpr float kCardWidth = 400.0f;
-    static constexpr float kCardHeight = 412.0f;
+    // Compact 460x252 DIP card:
+    // - Album Art (108x108) & Song Tag stack share exact vertical center y=78
+    // - Speed (cx=78) & Volume (cx=382) sit in exact middle beneath their horizontal popovers
+    static constexpr float kCardWidth = 460.0f;
+    static constexpr float kCardHeight = 252.0f;
 
     Renderer() = default;
     ~Renderer() = default;
@@ -80,37 +83,44 @@ private:
     void drawGaugeIcon(float cx, float cy, D2D1_COLOR_F color);
     void drawSpeakerIcon(float cx, float cy, double volume, bool muted, D2D1_COLOR_F color);
 
+    static double speedToRatio(double speed);
     static std::wstring formatTime(double seconds);
     static std::wstring formatSpeed(double speed);
 
-    // Exact 400x412 Decibels-inspired symmetrical DIP coordinates
-    D2D1_RECT_F minBtnRect() const { return D2D1::RectF(340.0f, 12.0f, 364.0f, 36.0f); }
-    D2D1_RECT_F closeBtnRect() const { return D2D1::RectF(368.0f, 12.0f, 392.0f, 36.0f); }
-    D2D1_RECT_F artRect() const { return D2D1::RectF(114.0f, 74.0f, 286.0f, 246.0f); }
+    // Top-right window controls
+    D2D1_RECT_F minBtnRect() const { return D2D1::RectF(400.0f, 10.0f, 424.0f, 34.0f); }
+    D2D1_RECT_F closeBtnRect() const { return D2D1::RectF(428.0f, 10.0f, 452.0f, 34.0f); }
 
-    D2D1_RECT_F seekTrackRect() const { return D2D1::RectF(24.0f, 298.0f, 376.0f, 302.0f); }
-    D2D1_RECT_F seekHitRect() const { return D2D1::RectF(20.0f, 288.0f, 380.0f, 312.0f); }
+    // Header: Album art (y=24..132, center y=78) + Song Tag stack (y=39..117, center y=78)
+    D2D1_RECT_F artRect() const { return D2D1::RectF(24.0f, 24.0f, 132.0f, 132.0f); }
 
-    // Symmetrical bottom row (row_cy = 368)
-    D2D1_RECT_F speedBtnRect() const { return D2D1::RectF(24.0f, 353.0f, 92.0f, 383.0f); }
-    D2D1_RECT_F back10BtnRect() const { return D2D1::RectF(124.0f, 352.0f, 156.0f, 384.0f); }
-    D2D1_RECT_F playBtnRect() const { return D2D1::RectF(172.0f, 348.0f, 228.0f, 388.0f); }
-    D2D1_RECT_F fwd10BtnRect() const { return D2D1::RectF(244.0f, 352.0f, 276.0f, 384.0f); }
-    D2D1_RECT_F volBtnRect() const { return D2D1::RectF(344.0f, 352.0f, 376.0f, 384.0f); }
+    // Full-width seekbar + stacked start/end timestamps
+    D2D1_RECT_F seekTrackRect() const { return D2D1::RectF(24.0f, 152.0f, 436.0f, 156.0f); }
+    D2D1_RECT_F seekHitRect() const { return D2D1::RectF(20.0f, 142.0f, 440.0f, 166.0f); }
 
-    // Hidden click-to-reveal popovers (appear cleanly above Speed / Volume icons)
-    D2D1_RECT_F speedPopoverRect() const { return D2D1::RectF(24.0f, 306.0f, 200.0f, 344.0f); }
-    D2D1_RECT_F speedSliderTrack() const { return D2D1::RectF(38.0f, 323.0f, 148.0f, 327.0f); }
-    D2D1_RECT_F speedSliderHit() const { return D2D1::RectF(32.0f, 310.0f, 154.0f, 340.0f); }
+    // Symmetrical bottom row (row_cy = 212)
+    // Speed button center = 78.0, Volume button center = 382.0 (exact mirror around cx = 230.0)
+    D2D1_RECT_F speedBtnRect() const { return D2D1::RectF(44.0f, 197.0f, 112.0f, 227.0f); }
+    D2D1_RECT_F back10BtnRect() const { return D2D1::RectF(156.0f, 196.0f, 188.0f, 228.0f); }
+    D2D1_RECT_F playBtnRect() const { return D2D1::RectF(202.0f, 192.0f, 258.0f, 232.0f); }
+    D2D1_RECT_F fwd10BtnRect() const { return D2D1::RectF(272.0f, 196.0f, 304.0f, 228.0f); }
+    D2D1_RECT_F volBtnRect() const { return D2D1::RectF(365.0f, 195.0f, 399.0f, 229.0f); }
 
-    D2D1_RECT_F volPopoverRect() const { return D2D1::RectF(204.0f, 306.0f, 376.0f, 344.0f); }
-    D2D1_RECT_F volSliderTrack() const { return D2D1::RectF(218.0f, 323.0f, 328.0f, 327.0f); }
-    D2D1_RECT_F volSliderHit() const { return D2D1::RectF(212.0f, 310.0f, 334.0f, 340.0f); }
+    // Horizontal popovers centered DIRECTLY over their respective icons:
+    // Speed popover: x = 12..144 (width 132, exact center = 78.0 == SpeedBtn center!)
+    D2D1_RECT_F speedPopoverRect() const { return D2D1::RectF(12.0f, 155.0f, 144.0f, 189.0f); }
+    D2D1_RECT_F speedSliderTrack() const { return D2D1::RectF(24.0f, 170.0f, 102.0f, 174.0f); }
+    D2D1_RECT_F speedSliderHit() const { return D2D1::RectF(18.0f, 157.0f, 108.0f, 187.0f); }
+
+    // Volume popover: x = 316..448 (width 132, exact center = 382.0 == VolumeBtn center!)
+    D2D1_RECT_F volPopoverRect() const { return D2D1::RectF(316.0f, 155.0f, 448.0f, 189.0f); }
+    D2D1_RECT_F volSliderTrack() const { return D2D1::RectF(328.0f, 170.0f, 406.0f, 174.0f); }
+    D2D1_RECT_F volSliderHit() const { return D2D1::RectF(322.0f, 157.0f, 412.0f, 187.0f); }
 
     HWND hwnd_ = nullptr;
     float dpiScale_ = 1.0f;
-    UINT pixelWidth_ = 400;
-    UINT pixelHeight_ = 412;
+    UINT pixelWidth_ = 460;
+    UINT pixelHeight_ = 252;
 
     Microsoft::WRL::ComPtr<ID3D11Device> d3dDevice_;
     Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice_;
@@ -131,6 +141,7 @@ private:
     Microsoft::WRL::ComPtr<IDWriteTextFormat> timeLeftFmt_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> timeRightFmt_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> pillFmt_;
+    Microsoft::WRL::ComPtr<IDWriteTextFormat> smallValFmt_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> tenFmt_;
 
     Microsoft::WRL::ComPtr<IWICImagingFactory> wicFactory_;

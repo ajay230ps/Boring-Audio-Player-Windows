@@ -95,11 +95,11 @@ jobs:
             "- Left / Right  : Seek -10s / +10s",
             "- Up / Down     : Volume +5% / -5% (or scroll mouse wheel)",
             "- [ / ]         : Playback Speed -0.25x / +0.25x (0.25x to 2.0x)",
-            "- Backspace     : Reset Playback Speed to 1.0x",
+            "- Backspace     : Reset Playback Speed to 1.0x (or right-click Speed pill)",
             "- M             : Mute / Unmute (or right-click Volume icon)",
             "- Ctrl+O        : Open another audio file",
             "- Right-Click   : Switch Acrylic/Mica or System/Dark/Light theme",
-            "- Esc / Alt+F4  : Close immediately",
+            "- Esc / Alt+F4  : Close popover / Close immediately",
             "- Drag & Drop   : Drop any audio file onto the card to play it",
             "",
             "To cleanly remove from Windows 'Open with', double-click Unregister_OpenWith.bat."
@@ -119,8 +119,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.1.0-build-{0}', github.run_number) }}
-          name: "Boring Audio Player ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.1.0 (Build {0})', github.run_number) }}"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.2.0-build-{0}', github.run_number) }}
+          name: "Boring Audio Player ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.2.0 (Build {0})', github.run_number) }}"
           body: |
             Lightweight, native C++20 Windows 11 Acrylic popup audio player powered by `libmpv` and `TagLib`.
 
