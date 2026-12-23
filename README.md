@@ -1,6 +1,6 @@
 # Boring Audio Player
 
-A tiny, fast, native **Windows 11** translucent popup audio player built with **C++20, Win32, Direct2D/DirectComposition, `libmpv`, and `TagLib`**—the desktop counterpart to [Auxio Popup Player](https://github.com/ajay230ps/Auxio-Popup-Player).
+A tiny, fast, native **Windows 11** translucent popup audio player built with **C++20, Win32, Direct2D/DirectComposition, `libmpv`, and `TagLib`**—the desktop counterpart to [Boring Popup Player](https://github.com/ajay230ps/Boring-Popup-Player).
 
 No library scanning. No playlists. No Electron or WebView2 bloat. Open an audio file from Windows File Explorer, listen, and it exits cleanly when the track finishes.
 
