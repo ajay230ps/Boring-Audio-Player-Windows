@@ -1,0 +1,13 @@
+Third-Party Open-Source Components
+==================================
+
+1. libmpv / mpv & FFmpeg (prebuilt Windows x86_64 binaries)
+   Source: https://github.com/shinchiro/mpv-winbuild-cmake
+   Upstream: https://github.com/mpv-player/mpv & https://ffmpeg.org/
+   License: GNU General Public License v3.0 (GPL-3.0)
+   Note: The bundled libmpv-2.dll is compiled with GPLv3-enabled FFmpeg.
+   Full build scripts and source recipes are available at the repository above.
+
+2. TagLib (v2.3.2, statically linked)
+   Source: https://github.com/taglib/taglib
+   License: LGPL-2.1-only OR MPL-1.1

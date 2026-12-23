@@ -1,0 +1,15 @@
+build/
+out/
+dist/
+third_party/
+*.exe
+*.dll
+*.lib
+*.pdb
+*.obj
+*.ilk
+*.zip
+*.7z
+.vs/
+.vscode/
+CMakeUserPresets.json

@@ -1,0 +1,131 @@
+name: Build Boring Audio Player (Windows x64)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      create_draft_release:
+        description: 'Also publish a GitHub Draft Release?'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download latest libmpv (x86_64)
+        shell: pwsh
+        run: |
+          $headers = @{ "User-Agent" = "BoringAudioPlayer-CI" }
+          if ($env:GITHUB_TOKEN) {
+            $headers["Authorization"] = "Bearer $env:GITHUB_TOKEN"
+          }
+          $releases = Invoke-RestMethod -Uri "https://api.github.com/repos/shinchiro/mpv-winbuild-cmake/releases?per_page=10" -Headers $headers
+          $asset = $null
+          foreach ($rel in $releases) {
+            $asset = $rel.assets | Where-Object { $_.name -match '^mpv-dev-x86_64-\d{8}-git-.*\.7z$' } | Select-Object -First 1
+            if ($asset) { break }
+          }
+          if (-not $asset) {
+            throw "Could not find mpv-dev-x86_64 archive in shinchiro/mpv-winbuild-cmake releases."
+          }
+
+          Write-Host "Downloading $($asset.name)..."
+          New-Item -ItemType Directory -Force -Path "third_party/mpv" | Out-Null
+          Invoke-WebRequest -Uri $asset.browser_download_url -OutFile "third_party/mpv-dev.7z"
+          7z x "third_party/mpv-dev.7z" -o"third_party/mpv" -y | Out-Null
+
+          $header = Get-ChildItem -Path "third_party/mpv" -Recurse -Filter "client.h" | Select-Object -First 1
+          $dll = Get-ChildItem -Path "third_party/mpv" -Recurse -Filter "libmpv-2.dll" | Select-Object -First 1
+          if (-not $header -or -not $dll) {
+            throw "Failed to locate client.h or libmpv-2.dll inside mpv-dev archive."
+          }
+
+          $includeDir = Split-Path (Split-Path $header.FullName -Parent) -Parent
+          Write-Host "MPV_INCLUDE_DIR=$includeDir"
+          Write-Host "MPV_DLL_PATH=$($dll.FullName)"
+          "MPV_INCLUDE_DIR=$includeDir" >> $env:GITHUB_ENV
+          "MPV_DLL_PATH=$($dll.FullName)" >> $env:GITHUB_ENV
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Configure CMake (MSVC x64)
+        shell: pwsh
+        run: |
+          cmake -B build -A x64 -DMPV_INCLUDE_DIR="$env:MPV_INCLUDE_DIR"
+
+      - name: Build Release
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel
+
+      - name: Package Portable ZIP
+        shell: pwsh
+        run: |
+          $stage = "dist/BoringAudioPlayer"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+
+          Copy-Item "build/Release/BoringAudioPlayer.exe" "$stage/"
+          Copy-Item "$env:MPV_DLL_PATH" "$stage/libmpv-2.dll"
+          Copy-Item "scripts/Register_OpenWith.bat" "$stage/"
+          Copy-Item "scripts/Unregister_OpenWith.bat" "$stage/"
+          Copy-Item "LICENSE" "$stage/LICENSE.txt"
+          Copy-Item "THIRD_PARTY_NOTICES.txt" "$stage/THIRD_PARTY_NOTICES.txt"
+
+          $quickstart = @(
+            "Boring Audio Player (Portable Windows 11 x64)",
+            "=============================================",
+            "",
+            "1. Move this folder anywhere you like (e.g. C:\Apps\BoringAudioPlayer).",
+            "2. Double-click Register_OpenWith.bat (no admin prompt required).",
+            "3. Right-click any audio file in File Explorer -> Open with -> Boring Audio Player.",
+            "",
+            "Controls:",
+            "- Space         : Play / Pause",
+            "- Left / Right  : Seek -10s / +10s",
+            "- Up / Down     : Volume +5% / -5% (or scroll mouse wheel)",
+            "- [ / ]         : Playback Speed -0.25x / +0.25x (0.25x to 2.0x)",
+            "- Backspace     : Reset Playback Speed to 1.0x",
+            "- M             : Mute / Unmute (or right-click Volume icon)",
+            "- Ctrl+O        : Open another audio file",
+            "- Right-Click   : Switch Acrylic/Mica or System/Dark/Light theme",
+            "- Esc / Alt+F4  : Close immediately",
+            "- Drag & Drop   : Drop any audio file onto the card to play it",
+            "",
+            "To cleanly remove from Windows 'Open with', double-click Unregister_OpenWith.bat."
+          )
+          $quickstart | Set-Content -Path "$stage/QUICKSTART.txt" -Encoding UTF8
+
+          Compress-Archive -Path "$stage/*" -DestinationPath "dist/BoringAudioPlayer-win64-portable.zip" -Force
+
+      - name: Upload Portable Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BoringAudioPlayer-win64-portable
+          path: dist/BoringAudioPlayer-win64-portable.zip
+
+      - name: Publish GitHub Draft Release
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.create_draft_release == true
+        uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.1.0-build-{0}', github.run_number) }}
+          name: "Boring Audio Player ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.1.0 (Build {0})', github.run_number) }}"
+          body: |
+            Lightweight, native C++20 Windows 11 Acrylic popup audio player powered by `libmpv` and `TagLib`.
+
+            ### Quick Start
+            1. Extract `BoringAudioPlayer-win64-portable.zip` to a permanent folder.
+            2. Run `Register_OpenWith.bat` to add **Boring Audio Player** to Windows 11's "Open with" menu (no admin rights needed).
+            3. Right-click any audio file (`FLAC`, `ALAC`, `Opus`, `MP3`, `AAC`, `OGG`, `WAV`, `MKA`, `AC3`, `DTS`, `APE`, `WavPack`, etc.) -> **Open with** -> **Boring Audio Player**.
+          files: dist/BoringAudioPlayer-win64-portable.zip
