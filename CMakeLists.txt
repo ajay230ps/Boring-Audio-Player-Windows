@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(BoringAudioPlayer VERSION 1.2.0 LANGUAGES CXX)
+project(BoringAudioPlayer VERSION 1.4.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -35,6 +35,36 @@ if(NOT EXISTS "${MPV_INCLUDE_DIR}/mpv/client.h")
     message(FATAL_ERROR "Could not find mpv/client.h in MPV_INCLUDE_DIR='${MPV_INCLUDE_DIR}'. Pass -DMPV_INCLUDE_DIR=<path>.")
 endif()
 
+# Embedded JetBrains Mono TTFs (fetched automatically if not already populated by CI)
+set(JBMONO_FONT_DIR "${CMAKE_SOURCE_DIR}/third_party/fonts" CACHE PATH "Directory containing JetBrainsMono-*.ttf")
+if(NOT EXISTS "${JBMONO_FONT_DIR}/JetBrainsMono-Regular.ttf"
+   OR NOT EXISTS "${JBMONO_FONT_DIR}/JetBrainsMono-SemiBold.ttf"
+   OR NOT EXISTS "${JBMONO_FONT_DIR}/JetBrainsMono-Bold.ttf")
+    set(_JBMONO_ZIP "${CMAKE_BINARY_DIR}/JetBrainsMono-2.304.zip")
+    set(_JBMONO_EXTRACT "${CMAKE_BINARY_DIR}/jetbrains_mono_extract")
+    message(STATUS "Downloading JetBrains Mono v2.304 for embedding...")
+    file(DOWNLOAD
+        "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip"
+        "${_JBMONO_ZIP}"
+        SHOW_PROGRESS
+        STATUS _DL_STATUS
+    )
+    list(GET _DL_STATUS 0 _DL_CODE)
+    if(NOT _DL_CODE EQUAL 0)
+        message(FATAL_ERROR "Failed to download JetBrainsMono-2.304.zip: ${_DL_STATUS}")
+    endif()
+    file(ARCHIVE_EXTRACT INPUT "${_JBMONO_ZIP}" DESTINATION "${_JBMONO_EXTRACT}")
+    set(JBMONO_FONT_DIR "${_JBMONO_EXTRACT}/fonts/ttf")
+endif()
+
+if(NOT EXISTS "${JBMONO_FONT_DIR}/JetBrainsMono-Regular.ttf")
+    message(FATAL_ERROR "Missing JetBrainsMono-Regular.ttf in '${JBMONO_FONT_DIR}'.")
+endif()
+
+set_source_files_properties(assets/app.rc PROPERTIES
+    INCLUDE_DIRECTORIES "${JBMONO_FONT_DIR}"
+)
+
 add_executable(BoringAudioPlayer WIN32
     src/main.cpp
     src/audio_engine.h
@@ -56,6 +86,7 @@ add_executable(BoringAudioPlayer WIN32
 target_include_directories(BoringAudioPlayer PRIVATE
     "${CMAKE_SOURCE_DIR}/src"
     "${MPV_INCLUDE_DIR}"
+    "${JBMONO_FONT_DIR}"
     "${taglib_SOURCE_DIR}/taglib"
     "${taglib_SOURCE_DIR}/taglib/toolkit"
     "${taglib_SOURCE_DIR}/taglib/flac"

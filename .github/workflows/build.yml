@@ -59,10 +59,26 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Download JetBrains Mono v2.304 fonts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "third_party/fonts_zip" | Out-Null
+          New-Item -ItemType Directory -Force -Path "third_party/fonts" | Out-Null
+          Invoke-WebRequest -Uri "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip" -OutFile "third_party/fonts_zip/jbmono.zip"
+          Expand-Archive -Path "third_party/fonts_zip/jbmono.zip" -DestinationPath "third_party/fonts_zip/extracted" -Force
+
+          foreach ($font in @("JetBrainsMono-Regular.ttf", "JetBrainsMono-SemiBold.ttf", "JetBrainsMono-Bold.ttf")) {
+            $found = Get-ChildItem -Path "third_party/fonts_zip/extracted" -Recurse -Filter $font | Select-Object -First 1
+            if (-not $found) {
+              throw "Missing $font inside JetBrainsMono-2.304.zip"
+            }
+            Copy-Item $found.FullName "third_party/fonts/$font"
+          }
+
       - name: Configure CMake (MSVC x64)
         shell: pwsh
         run: |
-          cmake -B build -A x64 -DMPV_INCLUDE_DIR="$env:MPV_INCLUDE_DIR"
+          cmake -B build -A x64 -DMPV_INCLUDE_DIR="$env:MPV_INCLUDE_DIR" -DJBMONO_FONT_DIR="$PWD/third_party/fonts"
 
       - name: Build Release
         shell: pwsh
@@ -98,7 +114,7 @@ jobs:
             "- Backspace     : Reset Playback Speed to 1.0x (or right-click Speed pill)",
             "- M             : Mute / Unmute (or right-click Volume icon)",
             "- Ctrl+O        : Open another audio file",
-            "- Right-Click   : Switch Acrylic/Mica or System/Dark/Light theme",
+            "- Right-Click   : Switch System / Dark / Light theme",
             "- Esc / Alt+F4  : Close popover / Close immediately",
             "- Drag & Drop   : Drop any audio file onto the card to play it",
             "",
@@ -119,10 +135,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.2.0-build-{0}', github.run_number) }}
-          name: "Boring Audio Player ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.2.0 (Build {0})', github.run_number) }}"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.4.0-build-{0}', github.run_number) }}
+          name: "Boring Audio Player ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.4.0 (Build {0})', github.run_number) }}"
           body: |
-            Lightweight, native C++20 Windows 11 Acrylic popup audio player powered by `libmpv` and `TagLib`.
+            Lightweight, native C++20 Windows 11 Acrylic popup audio player powered by `libmpv`, `TagLib`, and embedded `JetBrains Mono`.
 
             ### Quick Start
             1. Extract `BoringAudioPlayer-win64-portable.zip` to a permanent folder.

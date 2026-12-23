@@ -15,14 +15,10 @@ enum class ThemeMode {
     Light,
 };
 
-enum class BackdropMode {
-    Acrylic,
-    Mica,
-};
-
 class PopupWindow {
 public:
     static constexpr const wchar_t* kWindowClass = L"BoringAudioPlayerWindowClass";
+    static constexpr const wchar_t* kPopoverClass = L"BoringAudioPlayerPopoverClass";
     static constexpr ULONG_PTR kCopyDataOpenFile = 0x42415031; // 'BAP1'
 
     PopupWindow() = default;
@@ -35,9 +31,12 @@ public:
 
 private:
     static LRESULT CALLBACK wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
-    LRESULT handleMessage(UINT msg, WPARAM wParam, LPARAM lParam);
+    static LRESULT CALLBACK popoverWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
-    void applyDwmStyling();
+    LRESULT handleMessage(UINT msg, WPARAM wParam, LPARAM lParam);
+    LRESULT handlePopoverMessage(UINT msg, WPARAM wParam, LPARAM lParam);
+
+    void applyDwmStyling(HWND targetHwnd, bool isMainWindow);
     void updateThemeFromRegistry();
     void showContextMenu(int screenX, int screenY);
     void openTrack(const std::wstring& filePath);
@@ -46,21 +45,23 @@ private:
     void handleMpvEvents();
     void handleSmtcCommand(SmtcCommand cmd);
     void positionOnActiveMonitor();
-    void flashVolumePopover();
-    void flashSpeedPopover();
+
+    void showPopover(PopoverKind kind, bool autoHideFlash);
+    void hidePopover();
+    void updatePopoverPosition();
 
     static constexpr UINT WM_APP_MPV_WAKEUP = WM_APP + 1;
     static constexpr UINT WM_APP_SMTC_CMD = WM_APP + 2;
-    static constexpr UINT_PTR kTimerHideVolPopover = 101;
-    static constexpr UINT_PTR kTimerHideSpeedPopover = 102;
+    static constexpr UINT_PTR kTimerHidePopover = 101;
 
     HWND hwnd_ = nullptr;
+    HWND popoverHwnd_ = nullptr;
     float dpiScale_ = 1.0f;
     bool trackingMouse_ = false;
+    bool trackingPopoverMouse_ = false;
     bool acrylicActive_ = false;
     bool darkMode_ = true;
     ThemeMode themeMode_ = ThemeMode::System;
-    BackdropMode backdropMode_ = BackdropMode::Acrylic;
 
     AudioEngine audio_;
     Renderer renderer_;

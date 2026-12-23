@@ -11,3 +11,7 @@ Third-Party Open-Source Components
 2. TagLib (v2.3.2, statically linked)
    Source: https://github.com/taglib/taglib
    License: LGPL-2.1-only OR MPL-1.1
+
+3. JetBrains Mono (v2.304, embedded typeface resources)
+   Source: https://github.com/JetBrains/JetBrainsMono
+   License: SIL Open Font License 1.1 (OFL-1.1)

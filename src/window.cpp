@@ -31,12 +31,9 @@
 
 namespace {
 constexpr DWORD kDwmwcpRound = 2;
-constexpr DWORD kDwmsbtMainWindow = 2;      // Windows 11 Mica
-constexpr DWORD kDwmsbtTransientWindow = 3; // Windows 11 Acrylic
+constexpr DWORD kDwmsbtTransientWindow = 3; // Windows 11 Acrylic backdrop
 
 enum ContextMenuId : UINT {
-    IDM_BACKDROP_ACRYLIC = 1001,
-    IDM_BACKDROP_MICA = 1002,
     IDM_THEME_SYSTEM = 1011,
     IDM_THEME_DARK = 1012,
     IDM_THEME_LIGHT = 1013,
@@ -81,28 +78,48 @@ bool PopupWindow::create(HINSTANCE hInstance, const std::wstring& initialFilePat
     wc.lpszClassName = kWindowClass;
     RegisterClassExW(&wc);
 
-    // WS_POPUP | WS_THICKFRAME (without WS_CAPTION) gives true Windows 11 Acrylic + rounded corners
-    // with zero duplicate OS caption buttons.
+    WNDCLASSEXW pwc{};
+    pwc.cbSize = sizeof(pwc);
+    pwc.style = CS_HREDRAW | CS_VREDRAW;
+    pwc.lpfnWndProc = &PopupWindow::popoverWndProc;
+    pwc.hInstance = hInstance;
+    pwc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+    pwc.lpszClassName = kPopoverClass;
+    RegisterClassExW(&pwc);
+
     hwnd_ = CreateWindowExW(
         WS_EX_NOREDIRECTIONBITMAP | WS_EX_APPWINDOW,
         kWindowClass,
         L"Boring Audio Player",
         WS_POPUP | WS_THICKFRAME | WS_MINIMIZEBOX | WS_SYSMENU,
-        CW_USEDEFAULT, CW_USEDEFAULT, 460, 252,
+        CW_USEDEFAULT, CW_USEDEFAULT, 384, 200,
         nullptr, nullptr, hInstance, this);
 
     if (!hwnd_) {
         return false;
     }
 
+    // Owned floating popover window for unconstrained Speed & Volume sliders
+    // WS_EX_NOACTIVATE keeps focus on main card so Windows 11 Acrylic never flattens while dragging sliders!
+    popoverHwnd_ = CreateWindowExW(
+        WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+        kPopoverClass,
+        L"",
+        WS_POPUP | WS_THICKFRAME,
+        0, 0, 156, 34,
+        hwnd_, nullptr, hInstance, this);
+
     UINT dpi = GetDpiForWindow(hwnd_);
     dpiScale_ = (dpi > 0) ? (static_cast<float>(dpi) / 96.0f) : 1.0f;
 
     positionOnActiveMonitor();
     updateThemeFromRegistry();
-    applyDwmStyling();
+    applyDwmStyling(hwnd_, true);
+    if (popoverHwnd_) {
+        applyDwmStyling(popoverHwnd_, false);
+    }
 
-    if (!renderer_.initialize(hwnd_, dpiScale_)) {
+    if (!renderer_.initialize(hwnd_, popoverHwnd_, dpiScale_)) {
         MessageBoxW(hwnd_, L"Failed to initialize Direct2D/DirectComposition renderer.", L"Boring Audio Player", MB_ICONERROR);
         return false;
     }
@@ -161,37 +178,102 @@ void PopupWindow::updateThemeFromRegistry() {
     ui_.darkMode = darkMode_;
 }
 
-void PopupWindow::applyDwmStyling() {
+void PopupWindow::applyDwmStyling(HWND targetHwnd, bool isMainWindow) {
+    if (!targetHwnd) return;
+
     MARGINS margins{ -1, -1, -1, -1 };
-    DwmExtendFrameIntoClientArea(hwnd_, &margins);
+    DwmExtendFrameIntoClientArea(targetHwnd, &margins);
 
     BOOL darkVal = darkMode_ ? TRUE : FALSE;
-    DwmSetWindowAttribute(hwnd_, DWMWA_USE_IMMERSIVE_DARK_MODE, &darkVal, sizeof(darkVal));
+    DwmSetWindowAttribute(targetHwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &darkVal, sizeof(darkVal));
 
     DWORD cornerPref = kDwmwcpRound;
-    DwmSetWindowAttribute(hwnd_, DWMWA_WINDOW_CORNER_PREFERENCE, &cornerPref, sizeof(cornerPref));
+    DwmSetWindowAttribute(targetHwnd, DWMWA_WINDOW_CORNER_PREFERENCE, &cornerPref, sizeof(cornerPref));
 
     COLORREF captionNone = DWMWA_COLOR_NONE;
-    DwmSetWindowAttribute(hwnd_, DWMWA_CAPTION_COLOR, &captionNone, sizeof(captionNone));
+    DwmSetWindowAttribute(targetHwnd, DWMWA_CAPTION_COLOR, &captionNone, sizeof(captionNone));
 
-    DWORD backdrop = (backdropMode_ == BackdropMode::Mica) ? kDwmsbtMainWindow : kDwmsbtTransientWindow;
-    HRESULT hr = DwmSetWindowAttribute(hwnd_, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
-    acrylicActive_ = SUCCEEDED(hr);
-    ui_.acrylicActive = acrylicActive_;
+    // Native Windows 11 Acrylic backdrop only
+    DWORD backdrop = kDwmsbtTransientWindow;
+    HRESULT hr = DwmSetWindowAttribute(targetHwnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
+    if (isMainWindow) {
+        acrylicActive_ = SUCCEEDED(hr);
+        ui_.acrylicActive = acrylicActive_;
+    }
 
-    SetWindowPos(hwnd_, nullptr, 0, 0, 0, 0,
+    SetWindowPos(targetHwnd, nullptr, 0, 0, 0, 0,
                  SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
+void PopupWindow::updatePopoverPosition() {
+    if (!popoverHwnd_ || ui_.activePopover == PopoverKind::None) return;
+
+    RECT mainRc{};
+    GetWindowRect(hwnd_, &mainRc);
+
+    float anchorDipX = (ui_.activePopover == PopoverKind::Speed)
+        ? Renderer::kSpeedCenterX
+        : Renderer::kVolumeCenterX;
+
+    int popW = static_cast<int>(std::lround(Renderer::kPopoverWidth * dpiScale_));
+    int popH = static_cast<int>(std::lround(Renderer::kPopoverHeight * dpiScale_));
+
+    // Centered directly above the respective icon — extends freely outside main card edges!
+    int anchorScreenX = mainRc.left + static_cast<int>(std::lround(anchorDipX * dpiScale_));
+    int popX = anchorScreenX - popW / 2;
+    int popY = mainRc.top + static_cast<int>(std::lround(Renderer::kPopoverBottomY * dpiScale_)) - popH;
+
+    // Only clamp if the main card is dragged right up against the physical screen edge
+    HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
+    MONITORINFO mi{};
+    mi.cbSize = sizeof(mi);
+    if (GetMonitorInfoW(mon, &mi)) {
+        popX = std::clamp(popX, static_cast<int>(mi.rcWork.left) + 4, static_cast<int>(mi.rcWork.right) - popW - 4);
+        popY = std::clamp(popY, static_cast<int>(mi.rcWork.top) + 4, static_cast<int>(mi.rcWork.bottom) - popH - 4);
+    }
+
+    SetWindowPos(popoverHwnd_, HWND_TOP, popX, popY, popW, popH,
+                 SWP_NOACTIVATE | SWP_SHOWWINDOW);
+}
+
+void PopupWindow::showPopover(PopoverKind kind, bool autoHideFlash) {
+    if (!popoverHwnd_ || kind == PopoverKind::None) {
+        hidePopover();
+        return;
+    }
+
+    ui_.activePopover = kind;
+    ui_.popoverSliderHovered = false;
+    KillTimer(hwnd_, kTimerHidePopover);
+    if (autoHideFlash) {
+        SetTimer(hwnd_, kTimerHidePopover, 1600, nullptr);
+    }
+
+    updatePopoverPosition();
+    renderer_.render(ui_);
+    renderer_.renderPopover(ui_);
+}
+
+void PopupWindow::hidePopover() {
+    KillTimer(hwnd_, kTimerHidePopover);
+    if (ui_.activePopover == PopoverKind::None) return;
+
+    ui_.activePopover = PopoverKind::None;
+    ui_.popoverSliderHovered = false;
+    ui_.scrubbingVolume = false;
+    ui_.scrubbingSpeed = false;
+    if (popoverHwnd_) {
+        ShowWindow(popoverHwnd_, SW_HIDE);
+    }
+    renderer_.render(ui_);
+}
+
 void PopupWindow::showContextMenu(int screenX, int screenY) {
+    hidePopover();
+
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
 
-    AppendMenuW(menu, MF_STRING | (backdropMode_ == BackdropMode::Acrylic ? MF_CHECKED : 0),
-                IDM_BACKDROP_ACRYLIC, L"Backdrop: Acrylic (Frosted)");
-    AppendMenuW(menu, MF_STRING | (backdropMode_ == BackdropMode::Mica ? MF_CHECKED : 0),
-                IDM_BACKDROP_MICA, L"Backdrop: Mica (Wallpaper)");
-    AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING | (themeMode_ == ThemeMode::System ? MF_CHECKED : 0),
                 IDM_THEME_SYSTEM, L"Theme: Follow Windows");
     AppendMenuW(menu, MF_STRING | (themeMode_ == ThemeMode::Dark ? MF_CHECKED : 0),
@@ -206,32 +288,25 @@ void PopupWindow::showContextMenu(int screenX, int screenY) {
     DestroyMenu(menu);
 
     switch (cmd) {
-    case IDM_BACKDROP_ACRYLIC:
-        backdropMode_ = BackdropMode::Acrylic;
-        applyDwmStyling();
-        renderer_.render(ui_);
-        break;
-    case IDM_BACKDROP_MICA:
-        backdropMode_ = BackdropMode::Mica;
-        applyDwmStyling();
-        renderer_.render(ui_);
-        break;
     case IDM_THEME_SYSTEM:
         themeMode_ = ThemeMode::System;
         updateThemeFromRegistry();
-        applyDwmStyling();
+        applyDwmStyling(hwnd_, true);
+        applyDwmStyling(popoverHwnd_, false);
         renderer_.render(ui_);
         break;
     case IDM_THEME_DARK:
         themeMode_ = ThemeMode::Dark;
         updateThemeFromRegistry();
-        applyDwmStyling();
+        applyDwmStyling(hwnd_, true);
+        applyDwmStyling(popoverHwnd_, false);
         renderer_.render(ui_);
         break;
     case IDM_THEME_LIGHT:
         themeMode_ = ThemeMode::Light;
         updateThemeFromRegistry();
-        applyDwmStyling();
+        applyDwmStyling(hwnd_, true);
+        applyDwmStyling(popoverHwnd_, false);
         renderer_.render(ui_);
         break;
     case IDM_RESET_SPEED:
@@ -275,14 +350,13 @@ void PopupWindow::refreshMetadataDisplay() {
 }
 
 void PopupWindow::openTrack(const std::wstring& filePath) {
+    hidePopover();
     metadata_ = metadata::extractFromFile(filePath);
 
     ui_.position = 0.0;
     ui_.duration = metadata_.durationSeconds;
     ui_.paused = false;
     ui_.speed = 1.0;
-    ui_.speedPopoverOpen = false;
-    ui_.volumePopoverOpen = false;
 
     if (!metadata_.coverArt.empty()) {
         renderer_.setAlbumArt(metadata_.coverArt);
@@ -321,20 +395,9 @@ void PopupWindow::syncUiAndRedraw() {
     smtc_.updateTimeline(ui_.position, ui_.duration, false);
 
     renderer_.render(ui_);
-}
-
-void PopupWindow::flashVolumePopover() {
-    ui_.speedPopoverOpen = false;
-    ui_.volumePopoverOpen = true;
-    KillTimer(hwnd_, kTimerHideSpeedPopover);
-    SetTimer(hwnd_, kTimerHideVolPopover, 1600, nullptr);
-}
-
-void PopupWindow::flashSpeedPopover() {
-    ui_.volumePopoverOpen = false;
-    ui_.speedPopoverOpen = true;
-    KillTimer(hwnd_, kTimerHideVolPopover);
-    SetTimer(hwnd_, kTimerHideSpeedPopover, 1600, nullptr);
+    if (ui_.activePopover != PopoverKind::None) {
+        renderer_.renderPopover(ui_);
+    }
 }
 
 void PopupWindow::handleMpvEvents() {
@@ -409,6 +472,154 @@ LRESULT CALLBACK PopupWindow::wndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM
     return DefWindowProcW(hwnd, msg, wParam, lParam);
 }
 
+LRESULT CALLBACK PopupWindow::popoverWndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
+    PopupWindow* self = nullptr;
+    if (msg == WM_NCCREATE) {
+        auto* cs = reinterpret_cast<CREATESTRUCTW*>(lParam);
+        self = static_cast<PopupWindow*>(cs->lpCreateParams);
+        SetWindowLongPtrW(hwnd, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(self));
+        self->popoverHwnd_ = hwnd;
+    } else {
+        self = reinterpret_cast<PopupWindow*>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
+    }
+
+    if (self) {
+        return self->handlePopoverMessage(msg, wParam, lParam);
+    }
+    return DefWindowProcW(hwnd, msg, wParam, lParam);
+}
+
+LRESULT PopupWindow::handlePopoverMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
+    switch (msg) {
+    case WM_NCCALCSIZE:
+        return 0;
+
+    case WM_NCHITTEST:
+        return HTCLIENT;
+
+    case WM_ERASEBKGND:
+        return 1;
+
+    case WM_MOUSEACTIVATE:
+        // Never steal focus from main window so Acrylic stays active!
+        return MA_NOACTIVATE;
+
+    case WM_PAINT: {
+        PAINTSTRUCT ps{};
+        BeginPaint(popoverHwnd_, &ps);
+        renderer_.renderPopover(ui_);
+        EndPaint(popoverHwnd_, &ps);
+        return 0;
+    }
+
+    case WM_LBUTTONDOWN: {
+        KillTimer(hwnd_, kTimerHidePopover);
+        float dipX = static_cast<float>(GET_X_LPARAM(lParam)) / dpiScale_;
+        float dipY = static_cast<float>(GET_Y_LPARAM(lParam)) / dpiScale_;
+
+        if (renderer_.hitTestPopoverSlider(dipX, dipY)) {
+            SetCapture(popoverHwnd_);
+            if (ui_.activePopover == PopoverKind::Speed) {
+                ui_.scrubbingSpeed = true;
+                double sp = renderer_.popoverSpeedFromX(dipX);
+                audio_.setSpeed(sp);
+                ui_.speed = audio_.state().speed;
+            } else if (ui_.activePopover == PopoverKind::Volume) {
+                ui_.scrubbingVolume = true;
+                double vol = renderer_.popoverVolumeRatioFromX(dipX) * 100.0;
+                audio_.setVolume(vol);
+                ui_.volume = vol;
+                ui_.muted = false;
+            }
+            renderer_.render(ui_);
+            renderer_.renderPopover(ui_);
+        }
+        return 0;
+    }
+
+    case WM_MOUSEMOVE: {
+        if (!trackingPopoverMouse_) {
+            TRACKMOUSEEVENT tme{ sizeof(tme), TME_LEAVE, popoverHwnd_, 0 };
+            TrackMouseEvent(&tme);
+            trackingPopoverMouse_ = true;
+        }
+
+        float dipX = static_cast<float>(GET_X_LPARAM(lParam)) / dpiScale_;
+        float dipY = static_cast<float>(GET_Y_LPARAM(lParam)) / dpiScale_;
+
+        if (ui_.scrubbingSpeed) {
+            double sp = renderer_.popoverSpeedFromX(dipX);
+            audio_.setSpeed(sp);
+            ui_.speed = audio_.state().speed;
+            renderer_.render(ui_);
+            renderer_.renderPopover(ui_);
+            return 0;
+        }
+        if (ui_.scrubbingVolume) {
+            double vol = renderer_.popoverVolumeRatioFromX(dipX) * 100.0;
+            audio_.setVolume(vol);
+            ui_.volume = vol;
+            ui_.muted = false;
+            renderer_.render(ui_);
+            renderer_.renderPopover(ui_);
+            return 0;
+        }
+
+        bool overSlider = renderer_.hitTestPopoverSlider(dipX, dipY);
+        if (overSlider != ui_.popoverSliderHovered) {
+            ui_.popoverSliderHovered = overSlider;
+            SetCursor(LoadCursorW(nullptr, overSlider ? IDC_HAND : IDC_ARROW));
+            renderer_.renderPopover(ui_);
+        }
+        return 0;
+    }
+
+    case WM_MOUSELEAVE: {
+        trackingPopoverMouse_ = false;
+        if (ui_.popoverSliderHovered) {
+            ui_.popoverSliderHovered = false;
+            renderer_.renderPopover(ui_);
+        }
+        return 0;
+    }
+
+    case WM_LBUTTONUP: {
+        if (ui_.scrubbingSpeed || ui_.scrubbingVolume) {
+            ui_.scrubbingSpeed = false;
+            ui_.scrubbingVolume = false;
+            ReleaseCapture();
+            renderer_.renderPopover(ui_);
+        }
+        return 0;
+    }
+
+    case WM_RBUTTONUP: {
+        if (ui_.activePopover == PopoverKind::Speed) {
+            audio_.setSpeed(1.0);
+            syncUiAndRedraw();
+        } else if (ui_.activePopover == PopoverKind::Volume) {
+            audio_.toggleMute();
+            syncUiAndRedraw();
+        }
+        return 0;
+    }
+
+    case WM_MOUSEWHEEL: {
+        short delta = GET_WHEEL_DELTA_WPARAM(wParam);
+        if (ui_.activePopover == PopoverKind::Speed) {
+            audio_.adjustSpeed(delta > 0 ? 0.05 : -0.05);
+            syncUiAndRedraw();
+        } else {
+            audio_.adjustVolume(delta > 0 ? 5.0 : -5.0);
+            syncUiAndRedraw();
+        }
+        return 0;
+    }
+    }
+
+    return DefWindowProcW(popoverHwnd_, msg, wParam, lParam);
+}
+
 LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     switch (msg) {
     case WM_NCCALCSIZE:
@@ -420,20 +631,33 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_ERASEBKGND:
         return 1;
 
-    case WM_TIMER:
-        if (wParam == kTimerHideVolPopover) {
-            KillTimer(hwnd_, kTimerHideVolPopover);
-            if (!ui_.scrubbingVolume && ui_.volumePopoverOpen) {
-                ui_.volumePopoverOpen = false;
-                renderer_.render(ui_);
-            }
-            return 0;
+    case WM_MOVE:
+        if (ui_.activePopover != PopoverKind::None) {
+            updatePopoverPosition();
         }
-        if (wParam == kTimerHideSpeedPopover) {
-            KillTimer(hwnd_, kTimerHideSpeedPopover);
-            if (!ui_.scrubbingSpeed && ui_.speedPopoverOpen) {
-                ui_.speedPopoverOpen = false;
-                renderer_.render(ui_);
+        return 0;
+
+    case WM_SIZE:
+        if (wParam == SIZE_MINIMIZED) {
+            hidePopover();
+        }
+        return 0;
+
+    case WM_ACTIVATE: {
+        if (LOWORD(wParam) == WA_INACTIVE) {
+            HWND activated = reinterpret_cast<HWND>(lParam);
+            if (activated != popoverHwnd_ && !ui_.scrubbingSpeed && !ui_.scrubbingVolume) {
+                hidePopover();
+            }
+        }
+        return 0;
+    }
+
+    case WM_TIMER:
+        if (wParam == kTimerHidePopover) {
+            KillTimer(hwnd_, kTimerHidePopover);
+            if (!ui_.scrubbingVolume && !ui_.scrubbingSpeed && ui_.activePopover != PopoverKind::None) {
+                hidePopover();
             }
             return 0;
         }
@@ -482,8 +706,12 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
 
     case WM_SETTINGCHANGE: {
         updateThemeFromRegistry();
-        applyDwmStyling();
+        applyDwmStyling(hwnd_, true);
+        applyDwmStyling(popoverHwnd_, false);
         renderer_.render(ui_);
+        if (ui_.activePopover != PopoverKind::None) {
+            renderer_.renderPopover(ui_);
+        }
         return 0;
     }
 
@@ -493,9 +721,16 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         auto* suggested = reinterpret_cast<RECT*>(lParam);
         int w = static_cast<int>(std::lround(Renderer::kCardWidth * dpiScale_));
         int h = static_cast<int>(std::lround(Renderer::kCardHeight * dpiScale_));
+        int pw = static_cast<int>(std::lround(Renderer::kPopoverWidth * dpiScale_));
+        int ph = static_cast<int>(std::lround(Renderer::kPopoverHeight * dpiScale_));
         SetWindowPos(hwnd_, nullptr, suggested->left, suggested->top, w, h, SWP_NOZORDER | SWP_NOACTIVATE);
-        renderer_.resize(static_cast<UINT>(w), static_cast<UINT>(h), dpiScale_);
+        renderer_.resize(static_cast<UINT>(w), static_cast<UINT>(h),
+                         static_cast<UINT>(pw), static_cast<UINT>(ph), dpiScale_);
         renderer_.render(ui_);
+        if (ui_.activePopover != PopoverKind::None) {
+            updatePopoverPosition();
+            renderer_.renderPopover(ui_);
+        }
         return 0;
     }
 
@@ -510,7 +745,7 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_RBUTTONUP: {
         float dipX = static_cast<float>(GET_X_LPARAM(lParam)) / dpiScale_;
         float dipY = static_cast<float>(GET_Y_LPARAM(lParam)) / dpiScale_;
-        UiHit hit = renderer_.hitTest(dipX, dipY, ui_.speedPopoverOpen, ui_.volumePopoverOpen);
+        UiHit hit = renderer_.hitTest(dipX, dipY);
 
         if (hit == UiHit::VolumeBtn) {
             audio_.toggleMute();
@@ -547,27 +782,11 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
             renderer_.render(ui_);
             return 0;
         }
-        if (ui_.scrubbingVolume) {
-            double vol = renderer_.volumeRatioFromX(dipX) * 100.0;
-            audio_.setVolume(vol);
-            ui_.volume = vol;
-            ui_.muted = false;
-            renderer_.render(ui_);
-            return 0;
-        }
-        if (ui_.scrubbingSpeed) {
-            double sp = renderer_.speedFromX(dipX);
-            audio_.setSpeed(sp);
-            ui_.speed = audio_.state().speed;
-            renderer_.render(ui_);
-            return 0;
-        }
 
-        UiHit hit = renderer_.hitTest(dipX, dipY, ui_.speedPopoverOpen, ui_.volumePopoverOpen);
+        UiHit hit = renderer_.hitTest(dipX, dipY);
         if (hit != ui_.hovered) {
             ui_.hovered = hit;
-            bool interactive = (hit != UiHit::None && hit != UiHit::DragArea &&
-                                hit != UiHit::SpeedPopoverBg && hit != UiHit::VolumePopoverBg);
+            bool interactive = (hit != UiHit::None && hit != UiHit::DragArea);
             SetCursor(LoadCursorW(nullptr, interactive ? IDC_HAND : IDC_ARROW));
             renderer_.render(ui_);
         }
@@ -586,17 +805,10 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_LBUTTONDOWN: {
         float dipX = static_cast<float>(GET_X_LPARAM(lParam)) / dpiScale_;
         float dipY = static_cast<float>(GET_Y_LPARAM(lParam)) / dpiScale_;
-        UiHit hit = renderer_.hitTest(dipX, dipY, ui_.speedPopoverOpen, ui_.volumePopoverOpen);
+        UiHit hit = renderer_.hitTest(dipX, dipY);
 
-        if (ui_.speedPopoverOpen &&
-            hit != UiHit::SpeedBtn && hit != UiHit::SpeedPopoverBg && hit != UiHit::SpeedSlider) {
-            ui_.speedPopoverOpen = false;
-            KillTimer(hwnd_, kTimerHideSpeedPopover);
-        }
-        if (ui_.volumePopoverOpen &&
-            hit != UiHit::VolumeBtn && hit != UiHit::VolumePopoverBg && hit != UiHit::VolumeSlider) {
-            ui_.volumePopoverOpen = false;
-            KillTimer(hwnd_, kTimerHideVolPopover);
+        if (hit != UiHit::SpeedBtn && hit != UiHit::VolumeBtn && ui_.activePopover != PopoverKind::None) {
+            hidePopover();
         }
 
         switch (hit) {
@@ -618,27 +830,12 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
             }
             return 0;
         case UiHit::SpeedBtn:
-            KillTimer(hwnd_, kTimerHideSpeedPopover);
-            ui_.speedPopoverOpen = !ui_.speedPopoverOpen;
-            if (ui_.speedPopoverOpen) {
-                ui_.volumePopoverOpen = false;
-                KillTimer(hwnd_, kTimerHideVolPopover);
+            if (ui_.activePopover == PopoverKind::Speed) {
+                hidePopover();
+            } else {
+                showPopover(PopoverKind::Speed, false);
             }
-            renderer_.render(ui_);
             return 0;
-        case UiHit::SpeedPopoverBg:
-            KillTimer(hwnd_, kTimerHideSpeedPopover);
-            return 0;
-        case UiHit::SpeedSlider: {
-            KillTimer(hwnd_, kTimerHideSpeedPopover);
-            ui_.scrubbingSpeed = true;
-            SetCapture(hwnd_);
-            double sp = renderer_.speedFromX(dipX);
-            audio_.setSpeed(sp);
-            ui_.speed = audio_.state().speed;
-            renderer_.render(ui_);
-            return 0;
-        }
         case UiHit::SeekBack10Btn:
             audio_.seekRelative(-10.0);
             renderer_.render(ui_);
@@ -652,56 +849,25 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
             renderer_.render(ui_);
             return 0;
         case UiHit::VolumeBtn:
-            KillTimer(hwnd_, kTimerHideVolPopover);
-            ui_.volumePopoverOpen = !ui_.volumePopoverOpen;
-            if (ui_.volumePopoverOpen) {
-                ui_.speedPopoverOpen = false;
-                KillTimer(hwnd_, kTimerHideSpeedPopover);
+            if (ui_.activePopover == PopoverKind::Volume) {
+                hidePopover();
+            } else {
+                showPopover(PopoverKind::Volume, false);
             }
-            renderer_.render(ui_);
             return 0;
-        case UiHit::VolumePopoverBg:
-            KillTimer(hwnd_, kTimerHideVolPopover);
-            return 0;
-        case UiHit::VolumeSlider: {
-            KillTimer(hwnd_, kTimerHideVolPopover);
-            ui_.scrubbingVolume = true;
-            SetCapture(hwnd_);
-            double vol = renderer_.volumeRatioFromX(dipX) * 100.0;
-            audio_.setVolume(vol);
-            ui_.volume = vol;
-            ui_.muted = false;
-            renderer_.render(ui_);
-            return 0;
-        }
         case UiHit::DragArea:
-            renderer_.render(ui_);
             ReleaseCapture();
             SendMessageW(hwnd_, WM_NCLBUTTONDOWN, HTCAPTION, 0);
             return 0;
         default:
-            renderer_.render(ui_);
             return 0;
         }
     }
 
     case WM_LBUTTONUP: {
-        if (ui_.scrubbingSeek || ui_.scrubbingVolume || ui_.scrubbingSpeed) {
+        if (ui_.scrubbingSeek) {
             ui_.scrubbingSeek = false;
-            ui_.scrubbingVolume = false;
-            ui_.scrubbingSpeed = false;
             ReleaseCapture();
-            renderer_.render(ui_);
-        }
-        return 0;
-    }
-
-    case WM_KILLFOCUS: {
-        if (!ui_.scrubbingVolume && !ui_.scrubbingSpeed && (ui_.volumePopoverOpen || ui_.speedPopoverOpen)) {
-            ui_.volumePopoverOpen = false;
-            ui_.speedPopoverOpen = false;
-            KillTimer(hwnd_, kTimerHideVolPopover);
-            KillTimer(hwnd_, kTimerHideSpeedPopover);
             renderer_.render(ui_);
         }
         return 0;
@@ -710,7 +876,7 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_MOUSEWHEEL: {
         short delta = GET_WHEEL_DELTA_WPARAM(wParam);
         audio_.adjustVolume(delta > 0 ? 5.0 : -5.0);
-        flashVolumePopover();
+        showPopover(PopoverKind::Volume, true);
         syncUiAndRedraw();
         return 0;
     }
@@ -718,10 +884,8 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
     case WM_KEYDOWN: {
         switch (wParam) {
         case VK_ESCAPE:
-            if (ui_.volumePopoverOpen || ui_.speedPopoverOpen) {
-                ui_.volumePopoverOpen = false;
-                ui_.speedPopoverOpen = false;
-                renderer_.render(ui_);
+            if (ui_.activePopover != PopoverKind::None) {
+                hidePopover();
             } else {
                 DestroyWindow(hwnd_);
             }
@@ -738,32 +902,32 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
             return 0;
         case VK_UP:
             audio_.adjustVolume(5.0);
-            flashVolumePopover();
+            showPopover(PopoverKind::Volume, true);
             syncUiAndRedraw();
             return 0;
         case VK_DOWN:
             audio_.adjustVolume(-5.0);
-            flashVolumePopover();
+            showPopover(PopoverKind::Volume, true);
             syncUiAndRedraw();
             return 0;
         case VK_OEM_4: // '['
             audio_.adjustSpeed(-0.25);
-            flashSpeedPopover();
+            showPopover(PopoverKind::Speed, true);
             syncUiAndRedraw();
             return 0;
         case VK_OEM_6: // ']'
             audio_.adjustSpeed(0.25);
-            flashSpeedPopover();
+            showPopover(PopoverKind::Speed, true);
             syncUiAndRedraw();
             return 0;
         case VK_BACK:
             audio_.setSpeed(1.0);
-            flashSpeedPopover();
+            showPopover(PopoverKind::Speed, true);
             syncUiAndRedraw();
             return 0;
         case 'M':
             audio_.toggleMute();
-            flashVolumePopover();
+            showPopover(PopoverKind::Volume, true);
             syncUiAndRedraw();
             return 0;
         case 'O':
@@ -785,8 +949,11 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
         return 0;
 
     case WM_DESTROY:
-        KillTimer(hwnd_, kTimerHideVolPopover);
-        KillTimer(hwnd_, kTimerHideSpeedPopover);
+        KillTimer(hwnd_, kTimerHidePopover);
+        if (popoverHwnd_) {
+            DestroyWindow(popoverHwnd_);
+            popoverHwnd_ = nullptr;
+        }
         smtc_.shutdown();
         audio_.shutdown();
         PostQuitMessage(0);
