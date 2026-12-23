@@ -12,6 +12,10 @@ Third-Party Open-Source Components
    Source: https://github.com/taglib/taglib
    License: LGPL-2.1-only OR MPL-1.1
 
-3. JetBrains Mono (v2.304, embedded typeface resources)
-   Source: https://github.com/JetBrains/JetBrainsMono
+3. Google Sans Flex (embedded variable typeface)
+   Source: https://github.com/google/fonts (ofl/googlesansflex)
+   License: SIL Open Font License 1.1 (OFL-1.1)
+
+4. Roboto Mono (embedded variable typeface)
+   Source: https://github.com/google/fonts (ofl/robotomono)
    License: SIL Open Font License 1.1 (OFL-1.1)

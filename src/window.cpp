@@ -99,8 +99,6 @@ bool PopupWindow::create(HINSTANCE hInstance, const std::wstring& initialFilePat
         return false;
     }
 
-    // Owned floating popover window for unconstrained Speed & Volume sliders
-    // WS_EX_NOACTIVATE keeps focus on main card so Windows 11 Acrylic never flattens while dragging sliders!
     popoverHwnd_ = CreateWindowExW(
         WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         kPopoverClass,
@@ -193,7 +191,6 @@ void PopupWindow::applyDwmStyling(HWND targetHwnd, bool isMainWindow) {
     COLORREF captionNone = DWMWA_COLOR_NONE;
     DwmSetWindowAttribute(targetHwnd, DWMWA_CAPTION_COLOR, &captionNone, sizeof(captionNone));
 
-    // Native Windows 11 Acrylic backdrop only
     DWORD backdrop = kDwmsbtTransientWindow;
     HRESULT hr = DwmSetWindowAttribute(targetHwnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
     if (isMainWindow) {
@@ -218,12 +215,10 @@ void PopupWindow::updatePopoverPosition() {
     int popW = static_cast<int>(std::lround(Renderer::kPopoverWidth * dpiScale_));
     int popH = static_cast<int>(std::lround(Renderer::kPopoverHeight * dpiScale_));
 
-    // Centered directly above the respective icon — extends freely outside main card edges!
     int anchorScreenX = mainRc.left + static_cast<int>(std::lround(anchorDipX * dpiScale_));
     int popX = anchorScreenX - popW / 2;
     int popY = mainRc.top + static_cast<int>(std::lround(Renderer::kPopoverBottomY * dpiScale_)) - popH;
 
-    // Only clamp if the main card is dragged right up against the physical screen edge
     HMONITOR mon = MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST);
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
@@ -501,7 +496,6 @@ LRESULT PopupWindow::handlePopoverMessage(UINT msg, WPARAM wParam, LPARAM lParam
         return 1;
 
     case WM_MOUSEACTIVATE:
-        // Never steal focus from main window so Acrylic stays active!
         return MA_NOACTIVATE;
 
     case WM_PAINT: {

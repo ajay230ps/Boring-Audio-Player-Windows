@@ -59,26 +59,41 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Download JetBrains Mono v2.304 fonts
+      - name: Download Google Sans Flex & Roboto Mono (OFL)
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path "third_party/fonts_zip" | Out-Null
-          New-Item -ItemType Directory -Force -Path "third_party/fonts" | Out-Null
-          Invoke-WebRequest -Uri "https://github.com/JetBrains/JetBrainsMono/releases/download/v2.304/JetBrainsMono-2.304.zip" -OutFile "third_party/fonts_zip/jbmono.zip"
-          Expand-Archive -Path "third_party/fonts_zip/jbmono.zip" -DestinationPath "third_party/fonts_zip/extracted" -Force
-
-          foreach ($font in @("JetBrainsMono-Regular.ttf", "JetBrainsMono-SemiBold.ttf", "JetBrainsMono-Bold.ttf")) {
-            $found = Get-ChildItem -Path "third_party/fonts_zip/extracted" -Recurse -Filter $font | Select-Object -First 1
-            if (-not $found) {
-              throw "Missing $font inside JetBrainsMono-2.304.zip"
-            }
-            Copy-Item $found.FullName "third_party/fonts/$font"
+          $headers = @{ "User-Agent" = "BoringAudioPlayer-CI" }
+          if ($env:GITHUB_TOKEN) {
+            $headers["Authorization"] = "Bearer $env:GITHUB_TOKEN"
           }
+          New-Item -ItemType Directory -Force -Path "third_party/fonts" | Out-Null
+
+          # 1. Google Sans Flex (SIL OFL 1.1)
+          Write-Host "Fetching Google Sans Flex..."
+          $gsfItems = Invoke-RestMethod -Uri "https://api.github.com/repos/google/fonts/contents/ofl/googlesansflex" -Headers $headers
+          $gsfTtf = $gsfItems | Where-Object { $_.name -like "*.ttf" } | Select-Object -First 1
+          if (-not $gsfTtf) {
+            throw "Could not find GoogleSansFlex .ttf in google/fonts/ofl/googlesansflex."
+          }
+          Invoke-WebRequest -Uri $gsfTtf.download_url -OutFile "third_party/fonts/GoogleSansFlex.ttf"
+          Write-Host "Downloaded $($gsfTtf.name) -> GoogleSansFlex.ttf"
+
+          # 2. Roboto Mono (SIL OFL 1.1, normal upright variable TTF)
+          Write-Host "Fetching Roboto Mono..."
+          $rmItems = Invoke-RestMethod -Uri "https://api.github.com/repos/google/fonts/contents/ofl/robotomono" -Headers $headers
+          $rmTtf = $rmItems | Where-Object { $_.name -like "*.ttf" -and $_.name -notmatch "Italic" } | Select-Object -First 1
+          if (-not $rmTtf) {
+            throw "Could not find upright RobotoMono .ttf in google/fonts/ofl/robotomono."
+          }
+          Invoke-WebRequest -Uri $rmTtf.download_url -OutFile "third_party/fonts/RobotoMono.ttf"
+          Write-Host "Downloaded $($rmTtf.name) -> RobotoMono.ttf"
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Configure CMake (MSVC x64)
         shell: pwsh
         run: |
-          cmake -B build -A x64 -DMPV_INCLUDE_DIR="$env:MPV_INCLUDE_DIR" -DJBMONO_FONT_DIR="$PWD/third_party/fonts"
+          cmake -B build -A x64 -DMPV_INCLUDE_DIR="$env:MPV_INCLUDE_DIR" -DEMBEDDED_FONT_DIR="$PWD/third_party/fonts"
 
       - name: Build Release
         shell: pwsh
@@ -105,6 +120,10 @@ jobs:
             "1. Move this folder anywhere you like (e.g. C:\Apps\BoringAudioPlayer).",
             "2. Double-click Register_OpenWith.bat (no admin prompt required).",
             "3. Right-click any audio file in File Explorer -> Open with -> Boring Audio Player.",
+            "",
+            "Fonts (Embedded - Zero Setup Required):",
+            "- Song Name, Artist & Album: Google Sans Flex",
+            "- UI chrome (Specs, Timestamps, Speed, Volume, +-10s): Roboto Mono",
             "",
             "Controls:",
             "- Space         : Play / Pause",
@@ -135,10 +154,10 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           draft: true
-          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.4.0-build-{0}', github.run_number) }}
-          name: "Boring Audio Player ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.4.0 (Build {0})', github.run_number) }}"
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.4.2-build-{0}', github.run_number) }}
+          name: "Boring Audio Player ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || format('v1.4.2 (Build {0})', github.run_number) }}"
           body: |
-            Lightweight, native C++20 Windows 11 Acrylic popup audio player powered by `libmpv`, `TagLib`, and embedded `JetBrains Mono`.
+            Lightweight, native C++20 Windows 11 Acrylic popup audio player powered by `libmpv`, `TagLib`, embedded `Google Sans Flex`, and embedded `Roboto Mono`.
 
             ### Quick Start
             1. Extract `BoringAudioPlayer-win64-portable.zip` to a permanent folder.

@@ -1,14 +1,16 @@
 # Boring Audio Player
 
-A tiny, fast, native **Windows 11** translucent popup audio player built with **C++20, Win32, Direct2D/DirectComposition, `libmpv`, `TagLib`, and embedded `JetBrains Mono`**—the desktop counterpart to [Auxio Popup Player](https://github.com/ajay230ps/Auxio-Popup-Player).
+A tiny, fast, native **Windows 11** translucent popup audio player built with **C++20, Win32, Direct2D/DirectComposition, `libmpv`, and `TagLib`**—the desktop counterpart to [Auxio Popup Player](https://github.com/ajay230ps/Auxio-Popup-Player).
 
 No library scanning. No playlists. No Electron or WebView2 bloat. Open an audio file from Windows File Explorer, listen, and it exits cleanly when the track finishes.
 
 ## Features
 - **Universal Audio Codec Support:** Powered by bundled `libmpv` (FFmpeg + WASAPI) in isolated audio-only mode (`FLAC`, `ALAC`, `Opus`, `MP3`, `AAC`, `OGG`, `WAV`, `MKA`, `AC3/EAC3`, `DTS`, `APE`, `WavPack`, and more)—never touches your global `mpv.conf`.
 - **Compact Native Windows 11 Acrylic Card (`384 × 200`):** True `DWMSBT_TRANSIENTWINDOW` frosted glass over DirectComposition, rounded corners, Per-Monitor V2 DPI scaling, automatic Windows Light/Dark mode (plus right-click toggle for System/Dark/Light), and Pixel Blue (`#1A73E8` / `#4285F4`) accents.
-- **Full Embedded JetBrains Mono Typography:** Self-contained `JetBrains Mono` (Regular, SemiBold, Bold) loaded directly from memory via DirectWrite—zero font installation required, with rock-steady tabular timestamps.
-- **v3 Balanced Header & Unconstrained Floating Sliders:** `84 × 84` rounded cover art on the left, middle-aligned with Song Title, `Artist · Album`, and live audio spec pill (`FLAC · 24-bit · 48 kHz · 1411 kbps`). Flush-left **Speed (`0.25×`–`2.0×`)** and flush-right **Volume** icons reveal native floating horizontal slider popovers that extend freely outside the app edges without stealing focus or breaking Acrylic.
+- **Hybrid Embedded Typography (`Google Sans Flex` + `Roboto Mono`):** Both open-source (SIL OFL 1.1) variable typefaces are embedded directly into `BoringAudioPlayer.exe` with zero font installation needed:
+  - **Song Name, Artist & Album** render in **Google Sans Flex**.
+  - **All UI Chrome** (Audio Spec Pill, Timestamps, `1.0×` Speed, `80%` Volume, `±10s`) renders in **Roboto Mono**.
+- **Unconstrained Floating Sliders:** Flush-left **Speed (`0.25×`–`2.0×`)** and flush-right **Volume** icons reveal floating horizontal slider popovers that extend freely outside the app window without stealing focus or flattening Acrylic.
 - **Clean Window Lifecycle:**
   - Minimal `−` and `×` buttons + `Esc` / `Alt+F4` (clicking outside won't interrupt playback).
   - **Auto-closes cleanly on track completion (EOF)** leaving zero background process behind.
@@ -33,4 +35,4 @@ No library scanning. No playlists. No Electron or WebView2 bloat. Open an audio 
 ## Zero-Local-Setup Cloud Builds
 This repository compiles automatically on GitHub Actions (`windows-latest`):
 1. Push to `main` (or trigger **Build Boring Audio Player** manually in the **Actions** tab) to download the portable `.zip` artifact.
-2. Push a version tag like `v1.4.0` (or check the draft release option on manual run) to generate a **GitHub Draft Release** automatically.
+2. Push a version tag like `v1.4.2` (or check the draft release option on manual run) to generate a **GitHub Draft Release** automatically.

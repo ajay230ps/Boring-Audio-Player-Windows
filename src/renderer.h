@@ -60,10 +60,9 @@ public:
     static constexpr float kPopoverWidth = 156.0f;
     static constexpr float kPopoverHeight = 34.0f;
 
-    // Anchor centers (DIP inside main card) for the unconstrained floating popovers
-    static constexpr float kSpeedCenterX = 49.0f;  // Flush-left speed pill center (x=16..82)
+    static constexpr float kSpeedCenterX = 49.0f;   // Flush-left speed pill center (x=16..82)
     static constexpr float kVolumeCenterX = 353.0f; // Flush-right volume icon center (x=338..368)
-    static constexpr float kPopoverBottomY = 146.0f; // 8 DIP above bottom control row
+    static constexpr float kPopoverBottomY = 146.0f;
 
     Renderer() = default;
     ~Renderer();
@@ -86,9 +85,17 @@ private:
     bool createDeviceResources();
     bool createMainSwapChainTarget(UINT pixelWidth, UINT pixelHeight);
     bool createPopoverSwapChainTarget(UINT pixelWidth, UINT pixelHeight);
-    bool loadEmbeddedJetBrainsMono();
+
+    void loadCustomFonts();
+    bool loadEmbeddedVariableFont(
+        UINT resourceId,
+        const wchar_t* preferredFamily,
+        Microsoft::WRL::ComPtr<IDWriteFontCollection1>& outCollection,
+        std::wstring& outFamily);
     void createTextFormats();
-    std::wstring resolveSystemFallbackFont() const;
+
+    static std::wstring selectFamilyName(IDWriteFontCollection1* collection, const wchar_t* preferredFamily);
+    std::wstring resolveSystemFont(const std::vector<const wchar_t*>& candidates, const wchar_t* fallback) const;
 
     void drawSeek10Icon(float cx, float cy, bool forward, D2D1_COLOR_F color);
     void drawGaugeIcon(float cx, float cy, D2D1_COLOR_F color);
@@ -102,7 +109,7 @@ private:
     D2D1_RECT_F minBtnRect() const { return D2D1::RectF(336.0f, 8.0f, 356.0f, 28.0f); }
     D2D1_RECT_F closeBtnRect() const { return D2D1::RectF(358.0f, 8.0f, 378.0f, 28.0f); }
 
-    // v3 Header: Left 84x84 Album Art (y=16..100, center=58.0) & middle-aligned right details (y=24..92, center=58.0)
+    // v3 Header: Left 84x84 Album Art (y=16..100, center=58.0) & middle-aligned right details
     D2D1_RECT_F artRect() const { return D2D1::RectF(16.0f, 16.0f, 100.0f, 100.0f); }
 
     // Full-width seekbar + stacked start/end timestamps
@@ -149,8 +156,13 @@ private:
     Microsoft::WRL::ComPtr<IDWriteFactory> dwriteFactory_;
     Microsoft::WRL::ComPtr<IDWriteFactory5> dwriteFactory5_;
     Microsoft::WRL::ComPtr<IDWriteInMemoryFontFileLoader> inMemoryFontLoader_;
-    Microsoft::WRL::ComPtr<IDWriteFontCollection1> customFontCollection_;
-    std::wstring embeddedFontFamily_;
+
+    // Embedded SIL OFL variable font collections:
+    // Google Sans Flex (Song Name, Artist, Album) + Roboto Mono (all UI chrome)
+    Microsoft::WRL::ComPtr<IDWriteFontCollection1> sansFontCollection_;
+    std::wstring sansFontFamily_;
+    Microsoft::WRL::ComPtr<IDWriteFontCollection1> monoFontCollection_;
+    std::wstring monoFontFamily_;
 
     Microsoft::WRL::ComPtr<IDWriteTextFormat> titleFmt_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> subFmt_;

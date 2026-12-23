@@ -2,13 +2,13 @@
 
 101 ICON "app.ico"
 
-201 RCDATA "JetBrainsMono-Regular.ttf"
-202 RCDATA "JetBrainsMono-SemiBold.ttf"
-203 RCDATA "JetBrainsMono-Bold.ttf"
+// Embedded variable fonts (SIL OFL 1.1)
+201 RCDATA "RobotoMono.ttf"
+210 RCDATA "GoogleSansFlex.ttf"
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 1,4,0,0
- PRODUCTVERSION 1,4,0,0
+ FILEVERSION 1,4,2,0
+ PRODUCTVERSION 1,4,2,0
  FILEFLAGSMASK 0x3fL
  FILEFLAGS 0x0L
  FILEOS VOS_NT_WINDOWS32
@@ -21,11 +21,11 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Boring Audio Player"
             VALUE "FileDescription", "Boring Audio Player - Lightweight Windows 11 Popup Audio Player"
-            VALUE "FileVersion", "1.4.0.0"
+            VALUE "FileVersion", "1.4.2.0"
             VALUE "InternalName", "BoringAudioPlayer"
             VALUE "OriginalFilename", "BoringAudioPlayer.exe"
             VALUE "ProductName", "Boring Audio Player"
-            VALUE "ProductVersion", "1.4.0.0"
+            VALUE "ProductVersion", "1.4.2.0"
         END
     END
     BLOCK "VarFileInfo"

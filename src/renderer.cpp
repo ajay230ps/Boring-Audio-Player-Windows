@@ -10,9 +10,8 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 constexpr float kPi = 3.14159265358979323846f;
-constexpr UINT kResFontRegular = 201;
-constexpr UINT kResFontSemiBold = 202;
-constexpr UINT kResFontBold = 203;
+constexpr UINT kResRobotoMono = 201;
+constexpr UINT kResGoogleSansFlex = 210;
 
 bool ptInRect(float x, float y, const D2D1_RECT_F& r) {
     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
@@ -32,7 +31,8 @@ Renderer::~Renderer() {
     pillFmt_.Reset();
     popValFmt_.Reset();
     tenFmt_.Reset();
-    customFontCollection_.Reset();
+    sansFontCollection_.Reset();
+    monoFontCollection_.Reset();
     if (dwriteFactory5_ && inMemoryFontLoader_) {
         dwriteFactory5_->UnregisterFontFileLoader(inMemoryFontLoader_.Get());
     }
@@ -59,7 +59,7 @@ bool Renderer::initialize(HWND mainHwnd, HWND popoverHwnd, float dpiScale) {
     if (popoverHwnd_ && !createPopoverSwapChainTarget(popPixelW_, popPixelH_)) {
         return false;
     }
-    loadEmbeddedJetBrainsMono();
+    loadCustomFonts();
     createTextFormats();
     return true;
 }
@@ -74,7 +74,6 @@ bool Renderer::createDeviceResources() {
         return false;
     }
 
-    // Prefer IDWriteFactory5 (Windows 10 1703+ / Windows 11) for in-memory embedded JetBrains Mono
     HRESULT dwHr = DWriteCreateFactory(
         DWRITE_FACTORY_TYPE_SHARED,
         __uuidof(IDWriteFactory5),
@@ -203,74 +202,90 @@ bool Renderer::createPopoverSwapChainTarget(UINT pixelWidth, UINT pixelHeight) {
     return SUCCEEDED(d2dContext_->CreateBitmapFromDxgiSurface(surface.Get(), &props, &popTargetBitmap_));
 }
 
-bool Renderer::loadEmbeddedJetBrainsMono() {
-    if (!dwriteFactory5_) return false;
+std::wstring Renderer::selectFamilyName(IDWriteFontCollection1* collection, const wchar_t* preferredFamily) {
+    if (!collection) return preferredFamily;
+
+    UINT32 index = 0;
+    BOOL exists = FALSE;
+    if (SUCCEEDED(collection->FindFamilyName(preferredFamily, &index, &exists)) && exists) {
+        return preferredFamily;
+    }
+
+    // Variable fonts split named instances across WSS families; pick the shortest name (base family)
+    std::wstring best;
+    const UINT32 count = collection->GetFontFamilyCount();
+    for (UINT32 i = 0; i < count; ++i) {
+        ComPtr<IDWriteFontFamily> family;
+        if (FAILED(collection->GetFontFamily(i, &family)) || !family) continue;
+        ComPtr<IDWriteLocalizedStrings> names;
+        if (FAILED(family->GetFamilyNames(&names)) || !names || names->GetCount() == 0) continue;
+        UINT32 len = 0;
+        if (FAILED(names->GetStringLength(0, &len)) || len == 0) continue;
+        std::wstring candidate(len, L'\0');
+        if (FAILED(names->GetString(0, candidate.data(), len + 1))) continue;
+        if (best.empty() || candidate.size() < best.size()) {
+            best = candidate;
+        }
+    }
+    return best.empty() ? preferredFamily : best;
+}
+
+bool Renderer::loadEmbeddedVariableFont(
+    UINT resourceId,
+    const wchar_t* preferredFamily,
+    ComPtr<IDWriteFontCollection1>& outCollection,
+    std::wstring& outFamily) {
+    if (!dwriteFactory5_ || !inMemoryFontLoader_) return false;
+
+    HMODULE mod = GetModuleHandleW(nullptr);
+    HRSRC res = FindResourceW(mod, MAKEINTRESOURCEW(resourceId), RT_RCDATA);
+    if (!res) return false;
+    HGLOBAL hMem = LoadResource(mod, res);
+    if (!hMem) return false;
+    void* data = LockResource(hMem);
+    DWORD size = SizeofResource(mod, res);
+    if (!data || size == 0) return false;
 
     ComPtr<IDWriteFontSetBuilder1> builder;
     if (FAILED(dwriteFactory5_->CreateFontSetBuilder(&builder))) return false;
-    if (FAILED(dwriteFactory5_->CreateInMemoryFontFileLoader(&inMemoryFontLoader_))) return false;
-    if (FAILED(dwriteFactory5_->RegisterFontFileLoader(inMemoryFontLoader_.Get()))) {
-        inMemoryFontLoader_.Reset();
+
+    ComPtr<IDWriteFontFile> fontFile;
+    if (FAILED(inMemoryFontLoader_->CreateInMemoryFontFileReference(
+            dwriteFactory5_.Get(), data, static_cast<UINT32>(size), nullptr, &fontFile))) {
         return false;
     }
-
-    HMODULE mod = GetModuleHandleW(nullptr);
-    int loadedCount = 0;
-    for (UINT resId : { kResFontRegular, kResFontSemiBold, kResFontBold }) {
-        HRSRC res = FindResourceW(mod, MAKEINTRESOURCEW(resId), RT_RCDATA);
-        if (!res) continue;
-        HGLOBAL hMem = LoadResource(mod, res);
-        if (!hMem) continue;
-        void* data = LockResource(hMem);
-        DWORD size = SizeofResource(mod, res);
-        if (!data || size == 0) continue;
-
-        ComPtr<IDWriteFontFile> fontFile;
-        // ownerObject = nullptr instructs DirectWrite to make its own safe internal copy
-        if (SUCCEEDED(inMemoryFontLoader_->CreateInMemoryFontFileReference(
-                dwriteFactory5_.Get(), data, static_cast<UINT32>(size), nullptr, &fontFile))) {
-            if (SUCCEEDED(builder->AddFontFile(fontFile.Get()))) {
-                ++loadedCount;
-            }
-        }
-    }
-
-    if (loadedCount == 0) {
-        dwriteFactory5_->UnregisterFontFileLoader(inMemoryFontLoader_.Get());
-        inMemoryFontLoader_.Reset();
-        return false;
-    }
+    if (FAILED(builder->AddFontFile(fontFile.Get()))) return false;
 
     ComPtr<IDWriteFontSet> fontSet;
     if (FAILED(builder->CreateFontSet(&fontSet))) return false;
-    if (FAILED(dwriteFactory5_->CreateFontCollectionFromFontSet(fontSet.Get(), &customFontCollection_))) {
+    if (FAILED(dwriteFactory5_->CreateFontCollectionFromFontSet(fontSet.Get(), &outCollection))) {
         return false;
     }
-
-    embeddedFontFamily_ = L"JetBrains Mono";
-    if (customFontCollection_->GetFontFamilyCount() > 0) {
-        ComPtr<IDWriteFontFamily> family;
-        if (SUCCEEDED(customFontCollection_->GetFontFamily(0, &family)) && family) {
-            ComPtr<IDWriteLocalizedStrings> names;
-            if (SUCCEEDED(family->GetFamilyNames(&names)) && names && names->GetCount() > 0) {
-                UINT32 len = 0;
-                if (SUCCEEDED(names->GetStringLength(0, &len)) && len > 0) {
-                    std::wstring extracted(len, L'\0');
-                    if (SUCCEEDED(names->GetString(0, extracted.data(), len + 1))) {
-                        embeddedFontFamily_ = extracted;
-                    }
-                }
-            }
-        }
-    }
+    outFamily = selectFamilyName(outCollection.Get(), preferredFamily);
     return true;
 }
 
-std::wstring Renderer::resolveSystemFallbackFont() const {
-    if (!dwriteFactory_) return L"Consolas";
+void Renderer::loadCustomFonts() {
+    if (dwriteFactory5_) {
+        if (SUCCEEDED(dwriteFactory5_->CreateInMemoryFontFileLoader(&inMemoryFontLoader_))) {
+            if (FAILED(dwriteFactory5_->RegisterFontFileLoader(inMemoryFontLoader_.Get()))) {
+                inMemoryFontLoader_.Reset();
+            }
+        }
+    }
+
+    // 1. Song Name / Artist / Album: Embedded Google Sans Flex (SIL OFL 1.1)
+    loadEmbeddedVariableFont(kResGoogleSansFlex, L"Google Sans Flex", sansFontCollection_, sansFontFamily_);
+
+    // 2. All other UI elements: Embedded Roboto Mono (SIL OFL 1.1)
+    loadEmbeddedVariableFont(kResRobotoMono, L"Roboto Mono", monoFontCollection_, monoFontFamily_);
+}
+
+std::wstring Renderer::resolveSystemFont(const std::vector<const wchar_t*>& candidates, const wchar_t* fallback) const {
+    if (!dwriteFactory_) return fallback;
     ComPtr<IDWriteFontCollection> collection;
     if (SUCCEEDED(dwriteFactory_->GetSystemFontCollection(&collection)) && collection) {
-        for (const wchar_t* candidate : { L"JetBrains Mono", L"Cascadia Mono", L"Consolas", L"Segoe UI" }) {
+        for (const wchar_t* candidate : candidates) {
             UINT32 index = 0;
             BOOL exists = FALSE;
             if (SUCCEEDED(collection->FindFamilyName(candidate, &index, &exists)) && exists) {
@@ -278,18 +293,26 @@ std::wstring Renderer::resolveSystemFallbackFont() const {
             }
         }
     }
-    return L"Consolas";
+    return fallback;
 }
 
 void Renderer::createTextFormats() {
-    IDWriteFontCollection* fontColl = customFontCollection_ ? customFontCollection_.Get() : nullptr;
-    std::wstring family = fontColl ? embeddedFontFamily_ : resolveSystemFallbackFont();
+    IDWriteFontCollection* sansColl = sansFontCollection_ ? sansFontCollection_.Get() : nullptr;
+    std::wstring sansFamily = sansColl
+        ? sansFontFamily_
+        : resolveSystemFont({ L"Google Sans Flex", L"Segoe UI Variable Display", L"Segoe UI" }, L"Segoe UI");
 
-    auto makeFmt = [&](DWRITE_FONT_WEIGHT weight, float size,
+    IDWriteFontCollection* monoColl = monoFontCollection_ ? monoFontCollection_.Get() : nullptr;
+    std::wstring monoFamily = monoColl
+        ? monoFontFamily_
+        : resolveSystemFont({ L"Roboto Mono", L"Cascadia Mono", L"Consolas" }, L"Consolas");
+
+    auto makeFmt = [&](const std::wstring& family, IDWriteFontCollection* coll,
+                       DWRITE_FONT_WEIGHT weight, float size,
                        DWRITE_TEXT_ALIGNMENT align, DWRITE_PARAGRAPH_ALIGNMENT valign,
                        bool addEllipsis, ComPtr<IDWriteTextFormat>& out) {
         dwriteFactory_->CreateTextFormat(
-            family.c_str(), fontColl, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+            family.c_str(), coll, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
             size, L"en-us", &out);
         if (out) {
             out->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -301,18 +324,28 @@ void Renderer::createTextFormats() {
                 dwriteFactory_->CreateEllipsisTrimmingSign(out.Get(), &ellipsis);
                 out->SetTrimming(&trim, ellipsis.Get());
             }
+
+            // Explicitly set the OpenType 'wght' axis on Windows 10 2004+ / Windows 11 variable fonts
+            // so Regular (400), SemiBold (600), and Bold (700) always render cleanly from single TTFs.
+            ComPtr<IDWriteTextFormat3> tf3;
+            if (SUCCEEDED(out.As(&tf3)) && tf3) {
+                DWRITE_FONT_AXIS_VALUE axis{ DWRITE_FONT_AXIS_TAG_WEIGHT, static_cast<FLOAT>(weight) };
+                tf3->SetFontAxisValues(&axis, 1);
+            }
         }
     };
 
-    // Tuned specifically for JetBrains Mono proportions on a 384x200 DIP card
-    makeFmt(DWRITE_FONT_WEIGHT_SEMI_BOLD, 13.2f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, titleFmt_);
-    makeFmt(DWRITE_FONT_WEIGHT_REGULAR, 10.4f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
-    makeFmt(DWRITE_FONT_WEIGHT_SEMI_BOLD, 8.6f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
-    makeFmt(DWRITE_FONT_WEIGHT_REGULAR, 9.2f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeLeftFmt_);
-    makeFmt(DWRITE_FONT_WEIGHT_REGULAR, 9.2f, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeRightFmt_);
-    makeFmt(DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.4f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
-    makeFmt(DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.2f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
-    makeFmt(DWRITE_FONT_WEIGHT_BOLD, 6.8f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
+    // Google Sans Flex: Song Name + Artist · Album
+    makeFmt(sansFamily, sansColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 14.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, titleFmt_);
+    makeFmt(sansFamily, sansColl, DWRITE_FONT_WEIGHT_REGULAR, 11.4f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
+
+    // Roboto Mono: all technical & UI chrome elements
+    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 8.8f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
+    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_REGULAR, 9.4f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeLeftFmt_);
+    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_REGULAR, 9.4f, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeRightFmt_);
+    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.5f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
+    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.4f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
+    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_BOLD, 7.0f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
 }
 
 void Renderer::resize(UINT mainPixelW, UINT mainPixelH, UINT popPixelW, UINT popPixelH, float dpiScale) {
@@ -640,7 +673,7 @@ void Renderer::render(const UiModel& model) {
     drawTopBtn(minBtnRect(), model.hovered == UiHit::MinimizeBtn, false);
     drawTopBtn(closeBtnRect(), model.hovered == UiHit::CloseBtn, true);
 
-    // 2. v3 Left Album Art (84x84 at x=16..100, y=16..100, exact vertical center y=58.0)
+    // 2. Left Album Art (84x84 at x=16..100, y=16..100, center y=58.0)
     const D2D1_RECT_F aRect = artRect();
     const D2D1_ROUNDED_RECT aRounded = D2D1::RoundedRect(aRect, 10.0f, 10.0f);
 
@@ -680,20 +713,19 @@ void Renderer::render(const UiModel& model) {
     brush_->SetColor(dark ? rgba(255, 255, 255, 0.14f) : rgba(0, 0, 0, 0.09f));
     d2dContext_->DrawRoundedRectangle(aRounded, brush_.Get(), 1.0f);
 
-    // 3. v3 Right Song Details — vertically middle-aligned with Album Art (both centered at y=58.0!)
-    //    Title (24..44) + Artist · Album (46..63) + Audio Spec Pill (71..92) -> midpoint = (24+92)/2 = 58.0
+    // 3. Right Song Details — Google Sans Flex for Title + Artist · Album, Roboto Mono for Spec Pill
     const std::wstring titleText = model.title.empty() ? L"Boring Audio Player" : model.title;
     if (titleFmt_) {
         brush_->SetColor(textPrimary);
         d2dContext_->DrawText(
             titleText.c_str(), static_cast<UINT32>(titleText.size()),
-            titleFmt_.Get(), D2D1::RectF(114.0f, 24.0f, 332.0f, 44.0f), brush_.Get());
+            titleFmt_.Get(), D2D1::RectF(114.0f, 23.0f, 332.0f, 44.0f), brush_.Get());
     }
     if (subFmt_ && !model.subtitle.empty()) {
         brush_->SetColor(textSecondary);
         d2dContext_->DrawText(
             model.subtitle.c_str(), static_cast<UINT32>(model.subtitle.size()),
-            subFmt_.Get(), D2D1::RectF(114.0f, 46.0f, 368.0f, 63.0f), brush_.Get());
+            subFmt_.Get(), D2D1::RectF(114.0f, 46.0f, 368.0f, 64.0f), brush_.Get());
     }
     if (techFmt_ && !model.techInfoLine.empty()) {
         ComPtr<IDWriteTextLayout> layout;
@@ -761,8 +793,7 @@ void Renderer::render(const UiModel& model) {
             timeRightFmt_.Get(), D2D1::RectF(288.0f, 126.0f, 368.0f, 141.0f), brush_.Get());
     }
 
-    // 5. Symmetrical Bottom Control Row (row_cy = 168.0, flush left/right Speed & Volume!)
-    // 5a. Flush-left Speed Pill (x=16..82, center=49.0)
+    // 5. Symmetrical Bottom Control Row (row_cy = 168.0)
     {
         const D2D1_RECT_F sBtn = speedBtnRect();
         const bool isOpen = (model.activePopover == PopoverKind::Speed);
@@ -782,7 +813,6 @@ void Renderer::render(const UiModel& model) {
         }
     }
 
-    // 5b. Center-left -10s (cx=138, cy=168)
     {
         const D2D1_RECT_F bRect = back10BtnRect();
         const float cx = (bRect.left + bRect.right) * 0.5f;
@@ -794,7 +824,6 @@ void Renderer::render(const UiModel& model) {
         drawSeek10Icon(cx, cy, false, model.hovered == UiHit::SeekBack10Btn ? textPrimary : textSecondary);
     }
 
-    // 5c. Exact Center Play/Pause Pill (52x34, cx=192, cy=168)
     {
         const D2D1_RECT_F pRect = playBtnRect();
         const float cx = (pRect.left + pRect.right) * 0.5f;
@@ -827,7 +856,6 @@ void Renderer::render(const UiModel& model) {
         }
     }
 
-    // 5d. Center-right +10s (cx=246, cy=168)
     {
         const D2D1_RECT_F fRect = fwd10BtnRect();
         const float cx = (fRect.left + fRect.right) * 0.5f;
@@ -839,7 +867,6 @@ void Renderer::render(const UiModel& model) {
         drawSeek10Icon(cx, cy, true, model.hovered == UiHit::SeekFwd10Btn ? textPrimary : textSecondary);
     }
 
-    // 5e. Flush-right Volume Icon (x=338..368, center=353.0)
     {
         const D2D1_RECT_F vBtn = volBtnRect();
         const float cx = (vBtn.left + vBtn.right) * 0.5f;
@@ -877,7 +904,6 @@ void Renderer::renderPopover(const UiModel& model) {
     const D2D1_COLOR_F textPrimary = dark ? rgba(246, 248, 252, 0.96f) : rgba(22, 25, 31, 0.95f);
     const D2D1_COLOR_F textTertiary = dark ? rgba(182, 190, 204, 0.62f) : rgba(94, 102, 116, 0.74f);
     const D2D1_COLOR_F trackBg = dark ? rgba(255, 255, 255, 0.20f) : rgba(0, 0, 0, 0.14f);
-    // Frosted elevated tint (ensures crisp legibility over any desktop background even while non-activated)
     const D2D1_COLOR_F popTint = dark ? rgba(30, 34, 42, 0.92f) : rgba(250, 252, 255, 0.94f);
     const D2D1_COLOR_F popBorder = dark ? rgba(255, 255, 255, 0.16f) : rgba(0, 0, 0, 0.10f);
 
@@ -885,7 +911,6 @@ void Renderer::renderPopover(const UiModel& model) {
     d2dContext_->SetTransform(D2D1::Matrix3x2F::Identity());
     d2dContext_->Clear(D2D1::ColorF(0, 0, 0, 0));
 
-    // Fill surface + subtle hairline border inside DWM rounded corners
     brush_->SetColor(popTint);
     d2dContext_->FillRectangle(D2D1::RectF(0.0f, 0.0f, kPopoverWidth, kPopoverHeight), brush_.Get());
     brush_->SetColor(popBorder);
@@ -906,7 +931,6 @@ void Renderer::renderPopover(const UiModel& model) {
     d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(bar, hh, hh), brush_.Get());
 
     if (isSpeed) {
-        // Subtle 1.0x center notch at exact 50%
         float xMid = (bar.left + bar.right) * 0.5f;
         brush_->SetColor(textTertiary);
         d2dContext_->DrawLine(D2D1::Point2F(xMid, midY - 4.5f), D2D1::Point2F(xMid, midY + 4.5f), brush_.Get(), 1.0f);
