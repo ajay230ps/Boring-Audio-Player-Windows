@@ -1,0 +1,288 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <title>Boring Audio Player</title>
+  <defs>
+    <!-- Soft outer shadows (userSpaceOnUse guarantees accurate fade-to-zero in every SVG renderer) -->
+    <radialGradient id="discShadow" gradientUnits="userSpaceOnUse" cx="512" cy="488" r="430">
+      <stop offset="0%" stop-color="#1E141A" stop-opacity="0.34"/>
+      <stop offset="76%" stop-color="#1E141A" stop-opacity="0.22"/>
+      <stop offset="88%" stop-color="#1E141A" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#1E141A" stop-opacity="0"/>
+    </radialGradient>
+<!-- Windows Media Player inspired sunset ring gradients -->
+    <linearGradient id="ringBase" gradientUnits="userSpaceOnUse" x1="210" y1="150" x2="820" y2="760">
+      <stop offset="0%" stop-color="#FFAF65"/>
+      <stop offset="30%" stop-color="#F8834B"/>
+      <stop offset="58%" stop-color="#E36378"/>
+      <stop offset="80%" stop-color="#BC4D84"/>
+      <stop offset="100%" stop-color="#8B3F96"/>
+    </linearGradient>
+
+    <radialGradient id="ringPeachGlow" gradientUnits="userSpaceOnUse" cx="310" cy="215" r="420">
+      <stop offset="0%" stop-color="#FFE8BE" stop-opacity="0.72"/>
+      <stop offset="36%" stop-color="#FFB168" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#F8834B" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="ringPurpleDepth" gradientUnits="userSpaceOnUse" cx="765" cy="650" r="395">
+      <stop offset="0%" stop-color="#7B358D" stop-opacity="0.62"/>
+      <stop offset="50%" stop-color="#A54488" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#A54488" stop-opacity="0"/>
+    </radialGradient>
+
+    <linearGradient id="ringStroke" gradientUnits="userSpaceOnUse" x1="180" y1="120" x2="840" y2="790">
+      <stop offset="0%" stop-color="#FFF0D4" stop-opacity="0.88"/>
+      <stop offset="45%" stop-color="#FFA974" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#B96FB8" stop-opacity="0.55"/>
+    </linearGradient>
+
+    <!-- Glossy dark inner disc -->
+    <linearGradient id="discFill" gradientUnits="userSpaceOnUse" x1="280" y1="190" x2="740" y2="730">
+      <stop offset="0%" stop-color="#4D403B"/>
+      <stop offset="42%" stop-color="#342C2F"/>
+      <stop offset="78%" stop-color="#282227"/>
+      <stop offset="100%" stop-color="#201B22"/>
+    </linearGradient>
+
+    <radialGradient id="discWarmBounce" gradientUnits="userSpaceOnUse" cx="385" cy="295" r="340">
+      <stop offset="0%" stop-color="#A66D52" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#5B3F39" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="discPlumBounce" gradientUnits="userSpaceOnUse" cx="670" cy="590" r="300">
+      <stop offset="0%" stop-color="#A2467E" stop-opacity="0.25"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0"/>
+    </radialGradient>
+
+    <radialGradient id="innerRimShade" gradientUnits="userSpaceOnUse" cx="512" cy="456" r="290">
+      <stop offset="90%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="97%" stop-color="#0B0609" stop-opacity="0.36"/>
+      <stop offset="100%" stop-color="#0B0609" stop-opacity="0.56"/>
+    </radialGradient>
+
+    <linearGradient id="discBevel" gradientUnits="userSpaceOnUse" x1="260" y1="190" x2="760" y2="720">
+      <stop offset="0%" stop-color="#FFE1BE" stop-opacity="0.50"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.10"/>
+      <stop offset="100%" stop-color="#D979B0" stop-opacity="0.30"/>
+    </linearGradient>
+
+    <linearGradient id="glassReflect1" gradientUnits="userSpaceOnUse" x1="646" y1="294" x2="712" y2="352">
+      <stop offset="0%" stop-color="#FFC782" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#FF8C5A" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="glassReflect2" gradientUnits="userSpaceOnUse" x1="374" y1="544" x2="304" y2="598">
+      <stop offset="0%" stop-color="#F17EA8" stop-opacity="0.20"/>
+      <stop offset="100%" stop-color="#A64E9B" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Play triangle -->
+    <linearGradient id="playGrad" gradientUnits="userSpaceOnUse" x1="450" y1="320" x2="620" y2="590">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="55%" stop-color="#F5F3F4"/>
+      <stop offset="100%" stop-color="#E1DCE0"/>
+    </linearGradient>
+
+    <!-- Glowing coral-peach musical note -->
+    <linearGradient id="noteGrad" gradientUnits="userSpaceOnUse" x1="680" y1="545" x2="620" y2="790">
+      <stop offset="0%" stop-color="#FFF5F0"/>
+      <stop offset="32%" stop-color="#FFD2C3"/>
+      <stop offset="68%" stop-color="#FFA080"/>
+      <stop offset="100%" stop-color="#FF7654"/>
+    </linearGradient>
+<!-- Floating frosted-glass bottom pill bar -->
+    <linearGradient id="pillGlassBase" gradientUnits="userSpaceOnUse" x1="512" y1="696" x2="512" y2="900">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72"/>
+      <stop offset="30%" stop-color="#F6F1EE" stop-opacity="0.82"/>
+      <stop offset="72%" stop-color="#F2EAE4" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#EFE0D6" stop-opacity="0.93"/>
+    </linearGradient>
+<linearGradient id="pillTopGloss" gradientUnits="userSpaceOnUse" x1="512" y1="696" x2="512" y2="754">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.68"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <linearGradient id="pillRimStroke" gradientUnits="userSpaceOnUse" x1="120" y1="696" x2="900" y2="900">
+      <stop offset="0%" stop-color="#FFF7F0" stop-opacity="0.95"/>
+      <stop offset="28%" stop-color="#E7C9BB" stop-opacity="0.78"/>
+      <stop offset="62%" stop-color="#FFAC72" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#E08BA8" stop-opacity="0.82"/>
+    </linearGradient>
+
+    <!-- Progress slider & knob -->
+    <linearGradient id="sliderFill" gradientUnits="userSpaceOnUse" x1="176" y1="797" x2="406" y2="797">
+      <stop offset="0%" stop-color="#FF5938"/>
+      <stop offset="60%" stop-color="#FF8648"/>
+      <stop offset="100%" stop-color="#FFB16A"/>
+    </linearGradient>
+<radialGradient id="knobGrad" gradientUnits="userSpaceOnUse" cx="397" cy="788" r="32">
+      <stop offset="0%" stop-color="#FFE0B8"/>
+      <stop offset="38%" stop-color="#FFA05C"/>
+      <stop offset="78%" stop-color="#F66D36"/>
+      <stop offset="100%" stop-color="#DD4C24"/>
+    </radialGradient>
+
+    <clipPath id="innerDiscClip">
+      <circle cx="512" cy="456" r="290"/>
+    </clipPath>
+
+    <clipPath id="pillClip">
+      <rect x="92" y="696" width="840" height="204" rx="102" ry="102"/>
+    </clipPath>
+    <radialGradient id="pillShadow_1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100" gradientTransform="translate(512 836) scale(4.78 1.32)">
+      <stop offset="0%" stop-color="#221319" stop-opacity="0.32"/>
+      <stop offset="52%" stop-color="#221319" stop-opacity="0.20"/>
+      <stop offset="78%" stop-color="#221319" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#221319" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="noteGlow_1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100" gradientTransform="translate(682 636) scale(1.05 0.96)">
+      <stop offset="0%" stop-color="#FF8F6B" stop-opacity="0.54"/>
+      <stop offset="48%" stop-color="#FF7E66" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FF7E66" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="noteGlow_2" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100" gradientTransform="translate(620 738) scale(0.76 0.56)">
+      <stop offset="0%" stop-color="#FF8F6B" stop-opacity="0.54"/>
+      <stop offset="48%" stop-color="#FF7E66" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#FF7E66" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pillSeeThroughDark_1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100" gradientTransform="translate(512 692) scale(3.48 1.24)">
+      <stop offset="0%" stop-color="#3E2D36" stop-opacity="0.48"/>
+      <stop offset="52%" stop-color="#6A515B" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#9A7E86" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pillLeftTint_1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100" gradientTransform="translate(230 838) scale(2.20 1.18)">
+      <stop offset="0%" stop-color="#FFA06B" stop-opacity="0.24"/>
+      <stop offset="65%" stop-color="#FFB88A" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pillRightTint_1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100" gradientTransform="translate(812 760) scale(2.20 1.16)">
+      <stop offset="0%" stop-color="#B05092" stop-opacity="0.26"/>
+      <stop offset="60%" stop-color="#D484A6" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="noteBleedInPill_1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100" gradientTransform="translate(626 766) scale(1.18 0.78)">
+      <stop offset="0%" stop-color="#FF7B57" stop-opacity="0.52"/>
+      <stop offset="48%" stop-color="#FFA082" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#FFA082" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sliderGlow_1" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100" gradientTransform="translate(310 798) scale(1.42 0.22)">
+      <stop offset="0%" stop-color="#FF743B" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#FF743B" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="sliderGlow_2" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="100" gradientTransform="translate(406 797.5) scale(0.46 0.46)">
+      <stop offset="0%" stop-color="#FF743B" stop-opacity="0.44"/>
+      <stop offset="100%" stop-color="#FF743B" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <!-- 1. Soft Ambient Drop Shadows -->
+  <circle cx="512" cy="488" r="430" fill="url(#discShadow)"/>
+  <ellipse cx="512" cy="836" rx="478.0" ry="132.0" fill="url(#pillShadow_1)"/>
+
+  <!-- 2. Outer Sunset Ring (Windows Media Player palette) -->
+  <g id="outer-ring">
+    <circle cx="512" cy="456" r="374" fill="url(#ringBase)"/>
+    <circle cx="512" cy="456" r="374" fill="url(#ringPeachGlow)"/>
+    <circle cx="512" cy="456" r="374" fill="url(#ringPurpleDepth)"/>
+    <!-- Subtle translucent glass facets -->
+    <path d="M 158.21 341.05 A 372 372 0 0 1 434.66 92.13 L 451.71 172.34 A 290 290 0 0 0 236.19 366.39 Z" fill="#FFFFFF" fill-opacity="0.14"/>
+    <path d="M 840.46 281.36 A 372 372 0 0 1 840.46 630.64 L 768.05 592.15 A 290 290 0 0 0 768.05 319.85 Z" fill="#FFFFFF" fill-opacity="0.10"/>
+    <path d="M 337.36 784.46 A 372 372 0 0 1 158.21 570.95 L 236.19 545.61 A 290 290 0 0 0 375.85 712.05 Z" fill="#2E1020" fill-opacity="0.08"/>
+    <!-- Crisp outer glass edge -->
+    <circle cx="512" cy="456" r="372" fill="none" stroke="url(#ringStroke)" stroke-width="4.5"/>
+  </g>
+
+  <!-- 3. Glossy Dark Center Disc -->
+  <g id="inner-disc">
+    <circle cx="512" cy="456" r="290" fill="url(#discFill)"/>
+    <g clip-path="url(#innerDiscClip)">
+      <circle cx="512" cy="456" r="290" fill="url(#discWarmBounce)"/>
+      <circle cx="512" cy="456" r="290" fill="url(#discPlumBounce)"/>
+      <!-- Subtle diagonal light-glass sheen reflections -->
+      <rect x="646" y="294" width="66" height="58" rx="7" transform="rotate(34 679 323)" fill="url(#glassReflect1)"/>
+      <rect x="304" y="544" width="70" height="54" rx="7" transform="rotate(32 339 571)" fill="url(#glassReflect2)"/>
+      <rect x="688" y="394" width="46" height="40" rx="6" transform="rotate(34 711 414)" fill="#F08EB0" fill-opacity="0.10"/>
+      <!-- Soft inner vinyl groove accents -->
+      <circle cx="512" cy="456" r="246" fill="none" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="2"/>
+      <circle cx="512" cy="456" r="204" fill="none" stroke="#FFFFFF" stroke-opacity="0.03" stroke-width="1.5"/>
+      <!-- Inner edge vignette -->
+      <circle cx="512" cy="456" r="290" fill="url(#innerRimShade)"/>
+    </g>
+    <circle cx="512" cy="456" r="289" fill="none" stroke="url(#discBevel)" stroke-width="3.5"/>
+  </g>
+
+  <!-- 4. Centered Rounded White Play Button (layered soft shadow) -->
+  <g id="play-button">
+    <path d="M 422.00 356.00 Q 422.00 316.00 456.76 335.78 L 633.24 436.22 Q 668.00 456.00 633.24 475.78 L 456.76 576.22 Q 422.00 596.00 422.00 556.00 Z" transform="translate(0, 18)" fill="#0C060A" fill-opacity="0.14"/>
+    <path d="M 422.00 356.00 Q 422.00 316.00 456.76 335.78 L 633.24 436.22 Q 668.00 456.00 633.24 475.78 L 456.76 576.22 Q 422.00 596.00 422.00 556.00 Z" transform="translate(0, 11)" fill="#0C060A" fill-opacity="0.22"/>
+    <path d="M 422.00 356.00 Q 422.00 316.00 456.76 335.78 L 633.24 436.22 Q 668.00 456.00 633.24 475.78 L 456.76 576.22 Q 422.00 596.00 422.00 556.00 Z" transform="translate(0, 5)" fill="#0C060A" fill-opacity="0.16"/>
+    <path d="M 422.00 356.00 Q 422.00 316.00 456.76 335.78 L 633.24 436.22 Q 668.00 456.00 633.24 475.78 L 456.76 576.22 Q 422.00 596.00 422.00 556.00 Z" fill="url(#playGrad)" stroke="#FFFFFF" stroke-opacity="0.88" stroke-width="2.5" stroke-linejoin="round"/>
+  </g>
+
+  <!-- 5. Glowing Peach-Coral Musical Note (smooth teardrop flag, tucked behind pill bar) -->
+  <g id="musical-note">
+    <ellipse cx="682" cy="636" rx="105.0" ry="96.0" fill="url(#noteGlow_1)"/>
+    <ellipse cx="620" cy="738" rx="76.0" ry="56.0" fill="url(#noteGlow_2)"/>
+    <g transform="rotate(14, 678, 636)">
+      <path d="M 664 562 C 665 548 677 544 686 552 C 695 561 704 574 716 586 C 734 605 744 630 737 662 C 732 686 717 703 704 710 C 716 684 717 654 703 632 C 696 620 688 614 681 611 L 656 756 C 651 780 631 792 605 788 C 579 784 562 764 567 742 C 572 720 595 708 621 712 C 629 713 637 717 641 721 L 664 562 Z" fill="url(#noteGrad)" stroke="#FFF8F4" stroke-opacity="0.72" stroke-width="2.2" stroke-linejoin="round"/>
+    </g>
+  </g>
+
+  <!-- 6. Floating Frosted-Glass Pill Bar (Auxio Popup Player signature) -->
+  <g id="bottom-floating-pill">
+    <g clip-path="url(#pillClip)">
+      <rect x="92" y="696" width="840" height="204" fill="url(#pillGlassBase)"/>
+      <!-- Simulated frosted blur bleed of disc, sunset ring, and glowing note behind glass -->
+      <ellipse cx="512" cy="692" rx="348.0" ry="124.0" fill="url(#pillSeeThroughDark_1)"/>
+      <ellipse cx="230" cy="838" rx="220.0" ry="118.0" fill="url(#pillLeftTint_1)"/>
+      <ellipse cx="812" cy="760" rx="220.0" ry="116.0" fill="url(#pillRightTint_1)"/>
+      <ellipse cx="626" cy="766" rx="118.0" ry="78.0" fill="url(#noteBleedInPill_1)"/>
+      <!-- Subtle top specular frost sheen -->
+      <rect x="110" y="696" width="804" height="58" fill="url(#pillTopGloss)"/>
+    </g>
+
+    <!-- Warm-tinted crisp glass border rim -->
+    <rect x="94" y="698" width="836" height="200" rx="100" ry="100" fill="none" stroke="url(#pillRimStroke)" stroke-width="4.5"/>
+    <rect x="98" y="702" width="828" height="192" rx="96" ry="96" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.5"/>
+
+    <!-- Mini Soundwave Bars -->
+    <g id="mini-waveform">
+      <rect x="375.0" y="740.0" width="8" height="12" rx="4.0" fill="#53464C" fill-opacity="0.53"/>
+      <rect x="394.0" y="735.0" width="8" height="22" rx="4.0" fill="#53464C" fill-opacity="0.60"/>
+      <rect x="413.0" y="738.0" width="8" height="16" rx="4.0" fill="#53464C" fill-opacity="0.56"/>
+      <rect x="432.0" y="731.0" width="8" height="30" rx="4.0" fill="#53464C" fill-opacity="0.66"/>
+      <rect x="451.0" y="737.0" width="8" height="18" rx="4.0" fill="#53464C" fill-opacity="0.57"/>
+      <rect x="470.0" y="727.0" width="8" height="38" rx="4.0" fill="#53464C" fill-opacity="0.71"/>
+      <rect x="489.0" y="732.0" width="8" height="28" rx="4.0" fill="#53464C" fill-opacity="0.64"/>
+      <rect x="508.0" y="721.0" width="8" height="50" rx="4.0" fill="#53464C" fill-opacity="0.80"/>
+      <rect x="527.0" y="729.0" width="8" height="34" rx="4.0" fill="#53464C" fill-opacity="0.68"/>
+      <rect x="546.0" y="725.0" width="8" height="42" rx="4.0" fill="#53464C" fill-opacity="0.74"/>
+      <rect x="565.0" y="736.0" width="8" height="20" rx="4.0" fill="#53464C" fill-opacity="0.58"/>
+      <rect x="584.0" y="731.0" width="8" height="30" rx="4.0" fill="#53464C" fill-opacity="0.66"/>
+      <rect x="603.0" y="737.0" width="8" height="18" rx="4.0" fill="#53464C" fill-opacity="0.57"/>
+      <rect x="622.0" y="735.0" width="8" height="22" rx="4.0" fill="#53464C" fill-opacity="0.60"/>
+      <rect x="641.0" y="740.0" width="8" height="12" rx="4.0" fill="#53464C" fill-opacity="0.53"/>
+    </g>
+
+    <!-- Orange Progress Slider & Glowing Knob -->
+    <g id="progress-slider">
+      <rect x="176" y="791" width="672" height="13" rx="6.5" fill="#63565C" fill-opacity="0.40"/>
+      <ellipse cx="310" cy="798" rx="142.0" ry="22.0" fill="url(#sliderGlow_1)"/>
+      <ellipse cx="406" cy="797.5" rx="46.0" ry="46.0" fill="url(#sliderGlow_2)"/>
+      <rect x="176" y="791" width="230" height="13" rx="6.5" fill="url(#sliderFill)"/>
+      <circle cx="406" cy="801.5" r="24" fill="#3A1C12" fill-opacity="0.22"/>
+      <circle cx="406" cy="797.5" r="24" fill="url(#knobGrad)" stroke="#FFF0DC" stroke-opacity="0.80" stroke-width="2.5"/>
+      <ellipse cx="399" cy="789" rx="8" ry="5" transform="rotate(-24 399 789)" fill="#FFFFFF" fill-opacity="0.58"/>
+    </g>
+
+    <!-- Mini Transport Controls (Previous | Play | More) -->
+    <g id="mini-controls" fill="#584B51" fill-opacity="0.88">
+      <rect x="408" y="840" width="6.5" height="28" rx="3.2"/>
+      <path d="M 442.00 842.80 Q 442.00 840.00 439.61 841.46 L 421.39 852.54 Q 419.00 854.00 421.39 855.46 L 439.61 866.54 Q 442.00 868.00 442.00 865.20 Z"/>
+      <path d="M 502.00 842.20 Q 502.00 839.00 504.77 840.60 L 525.23 852.40 Q 528.00 854.00 525.23 855.60 L 504.77 867.40 Q 502.00 869.00 502.00 865.80 Z"/>
+      <circle cx="576" cy="854" r="5"/>
+      <circle cx="595" cy="854" r="5"/>
+      <circle cx="614" cy="854" r="5"/>
+    </g>
+  </g>
+</svg>
