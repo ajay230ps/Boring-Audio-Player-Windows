@@ -38,17 +38,6 @@ Double-click any audio file, play it in a compact frosted Acrylic popup, and clo
 
 ---
 
-## Building
-
-Push a version tag (`v*`) to trigger the automated Windows x64 build on **GitHub Actions**, or build locally with CMake 3.20+ and MSVC (C++20). Fonts are fetched automatically during the build and embedded as resources.
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
----
-
 ## Credits & Acknowledgments
 
 - **[libmpv](https://mpv.io/)** — High-precision audio decoding and pitch-corrected playback speed control.
