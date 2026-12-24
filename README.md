@@ -1,60 +1,64 @@
-# Boring Audio Player
+<div align="center">
+  <img src="assets/app.svg" width="128" height="128" alt="Boring Audio Player icon" />
+  <h1>Boring Audio Player</h1>
+  <p>A clean, translucent popup audio player for Windows 11. No library, no playlists, no install — just open a track and it closes when playback ends.</p>
+  <p>
+    <a href="https://github.com/ajay230ps/Boring-Audio-Player/releases/latest"><img src="https://img.shields.io/github/v/release/ajay230ps/Boring-Audio-Player?style=flat-square&label=release" alt="Release" /></a>
+    <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D4?style=flat-square" alt="Platform" />
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/ajay230ps/Boring-Audio-Player?style=flat-square" alt="License" /></a>
+  </p>
+</div>
 
-A lightweight, fast, native **Windows 11** translucent popup audio player built with **C++20, Win32, Direct2D/DirectComposition, `libmpv`, and `TagLib`**—the desktop counterpart to [Boring Popup Player](https://github.com/ajay230ps/Boring-Popup-Player).
-
-Double-click any audio file, play it in a compact frosted Acrylic popup, and close it when you're done. No playlists, no library scanning, no bloat.
-
----
+<p align="center">
+  The desktop counterpart to <a href="https://github.com/ajay230ps/Boring-Popup-Player"><strong>Boring Popup Player</strong></a> for Android.
+</p>
 
 ## Features
 
-- **Compact Acrylic UI:** Fixed `384 × 200` borderless Windows 11 Acrylic popup (`DWMSBT_TRANSIENTWINDOW`) with rounded corners, native shadows, and automatic Light/Dark mode.
-- **Unconstrained Floating Sliders:** Click the **Speed** pill (`0.25×`–`2.0×`, pitch-corrected) on the left or the **Volume** icon on the right to reveal floating horizontal sliders that extend freely outside the player window without stealing focus.
-- **Live Audio Specs & Artwork:** Embedded cover art, centered **Title**, **Artist · Album**, and a live format pill (`FLAC · 24-bit · 48 kHz · 1411 kbps`, `MP3`, `OPUS`, `ALAC`, `WAV`, `AAC`, `AC3`, `EAC3`, `DTS`).
-- **Smooth Controls:** Full-width seekbar with stacked timestamps, mirror-symmetric `-10s` / `+10s` buttons, mouse-wheel volume fine-tuning, and right-click context menu for theme switching.
-- **Windows Integration:** Native **SMTC** (System Media Transport Controls) support and zero-admin **"Open with"** registration via `Register_OpenWith.bat`.
-- **Truly Portable:** Single standalone executable with **Google Sans Flex** and **Roboto Mono** embedded directly inside the binary—no installation or system fonts required.
+- **No bloat, no install:** Opens instantly as a portable Windows 11 popup window—no library scanning, playlists, or background services.
+- **Plays almost anything:** Powered by `libmpv` (FFmpeg + WASAPI) in isolated audio-only mode (`FLAC`, `ALAC`, `Opus`, `MP3`, `AAC`, `OGG`, `WAV`, `MKA`, `AC3/EAC3`, `DTS`, `APE`, `WavPack`, and more) without touching your global `mpv.conf`.
+- **Native Windows 11 Acrylic UI:** Compact `384 × 200` translucent card with rounded corners, Per-Monitor V2 DPI scaling, automatic Light/Dark mode (plus right-click toggle), and Pixel Blue accents.
+- **Embedded typography:** Uses **Google Sans Flex** for song metadata and **Roboto Mono** for timestamps, audio specs, and controls—no system font installation needed.
+- **Unconstrained floating sliders:** Click **Speed** (`0.25×`–`2.0×`) or **Volume** to reveal floating horizontal sliders that extend freely outside the card edges without stealing focus.
+- **Clean lifecycle:** Auto-closes when the track finishes, supports single-instance handoff (opening another file replaces the current track), and accepts drag-and-drop.
+- **Windows media integration:** Displays cover art, metadata, and playback timeline in Windows 11 Quick Settings and works with hardware media keys (SMTC).
 
----
+## Usage
 
-## Installation & Usage
+1. Download **`BoringAudioPlayer-win64-portable.zip`** from the [Releases](https://github.com/ajay230ps/Boring-Audio-Player/releases/latest) page and extract it to a permanent folder.
+2. Double-click **`Register_OpenWith.bat`** to add Boring Audio Player to Windows 11's **Open with** menu (no admin rights required).
+3. Right-click any audio file in File Explorer → **Open with** → **Boring Audio Player**.
 
-1. Download **`BoringAudioPlayer-win64-portable.zip`** from the [Releases](https://github.com/ajay230ps/Boring-Audio-Player/releases) page.
-2. Extract it anywhere on your PC and run **`BoringAudioPlayer.exe`** (or drag & drop an audio file onto it).
-3. *(Optional)* Run **`scripts\Register_OpenWith.bat`** to add Boring Audio Player to Windows' **Open with** menu without admin rights.
+To cleanly remove it from **Open with** and the Start Menu, run **`Unregister_OpenWith.bat`**.
 
-### Keyboard & Mouse Shortcuts
+## Keyboard & Mouse Controls
 
-| Input | Action |
+| Control | Action |
 | :--- | :--- |
-| **Space** | Play / Pause |
-| **Left / Right Arrow** | Seek `-10s` / `+10s` |
-| **Up / Down Arrow** | Volume `+5%` / `-5%` |
-| **Mouse Wheel** | Adjust Volume `±5%` (or Speed `±0.05×` over the Speed slider) |
-| **Right-click Volume** | Mute / Unmute |
-| **Right-click Speed** | Reset playback speed to `1.0×` |
-| **Right-click Card** | Switch Theme (`Follow Windows` / `Dark` / `Light`), Reset Speed, Open File |
-| **Esc** | Close active slider or exit player |
+| `Space` | Play / Pause |
+| `Left` / `Right` | Seek `-10s` / `+10s` |
+| `Up` / `Down` or Mouse Wheel | Volume `+5%` / `-5%` |
+| `[` / `]` | Playback Speed `-0.25×` / `+0.25×` (`0.25×`–`2.0×`) |
+| `Backspace` (or Right-Click Speed) | Reset Playback Speed to `1.0×` |
+| `M` (or Right-Click Volume) | Mute / Unmute |
+| `Ctrl+O` | Open another audio file |
+| Right-Click Card | Switch System / Dark / Light theme |
+| `Esc` / `Alt+F4` | Close popover / Close player immediately |
+| Drag & Drop | Drop any audio file onto the card to play it |
 
----
+## Credits
 
-## Credits & Acknowledgments
-
-- **[libmpv](https://mpv.io/)** — High-precision audio decoding and pitch-corrected playback speed control.
-- **[TagLib](https://taglib.org/)** (`2.3.2`) — Audio metadata, album art, and stream property extraction.
-- **[Google Sans Flex](https://fonts.google.com/)** (`SIL OFL 1.1`) — Embedded proportional font for song title, artist, and album.
-- **[Roboto Mono](https://fonts.google.com/specimen/Roboto+Mono)** (`SIL OFL 1.1`) — Embedded monospace font for timestamps, specs, and UI controls.
-- **[Boring Popup Player](https://github.com/ajay230ps/Boring-Popup-Player)** — The Android counterpart that inspired this project.
-- **UI & Icon Inspiration:** GNOME Decibels, Windows Media Player, and Auxio.
-
----
+- **Inspiration:** [Boring Popup Player](https://github.com/ajay230ps/Boring-Popup-Player) (Android) and the visual style of Windows Media Player & Auxio (by [OxygenCobalt](https://github.com/OxygenCobalt/Auxio)).
+- **[libmpv / mpv](https://github.com/mpv-player/mpv) & [FFmpeg](https://ffmpeg.org/):** Audio playback engine and universal codec decoding (prebuilt Windows x86_64 binaries via [shinchiro/mpv-winbuild-cmake](https://github.com/shinchiro/mpv-winbuild-cmake), GPL-3.0).
+- **[TagLib](https://github.com/taglib/taglib):** Audio metadata and embedded cover art extraction (v2.3.2, LGPL-2.1-only OR MPL-1.1).
+- **[Google Sans Flex](https://github.com/google/fonts):** Embedded variable typeface for song title, artist, and album (SIL OFL 1.1).
+- **[Roboto Mono](https://github.com/google/fonts):** Embedded variable typeface for timestamps, specs, and UI chrome (SIL OFL 1.1).
+- See [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for full component license notices.
 
 ## License
 
-This project is licensed under the **MIT License**. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt) for details.
+This project's source code is licensed under the [MIT License](LICENSE). Bundled third-party components (`libmpv-2.dll`, `TagLib`, and embedded fonts) remain under their respective licenses.
 
 ---
 
-## Disclaimer
-
-> **Vibe-coded with AI:** This project was designed, iterated, and vibe-coded with the help of AI. While it has been tested and built for daily use, expect occasional quirks—issues, PRs, and feedback are always welcome.
+> **Disclaimer:** This project was vibe-coded with AI assistance. It works well for my personal use, but expect occasional quirks and feel free to fork or report issues.
