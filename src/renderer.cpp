@@ -340,9 +340,9 @@ void Renderer::createTextFormats() {
     makeFmt(sansFamily, sansColl, DWRITE_FONT_WEIGHT_REGULAR, 11.4f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
 
     // Roboto Mono: all technical & UI chrome elements
-    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 8.8f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
-    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_REGULAR, 9.4f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeLeftFmt_);
-    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_REGULAR, 9.4f, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeRightFmt_);
+    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.2f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
+    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_MEDIUM, 9.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeLeftFmt_);
+    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_MEDIUM, 9.8f, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeRightFmt_);
     makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.5f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
     makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.4f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
     makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_BOLD, 7.0f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
@@ -629,15 +629,15 @@ void Renderer::render(const UiModel& model) {
 
     d2dContext_->SetDpi(96.0f * dpiScale_, 96.0f * dpiScale_);
     d2dContext_->SetTarget(targetBitmap_.Get());
-    d2dContext_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    d2dContext_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
 
     const bool dark = model.darkMode;
     const D2D1_COLOR_F accent = dark ? rgba(66, 133, 244) : rgba(26, 115, 232);
     const D2D1_COLOR_F accentHover = dark ? rgba(102, 157, 246) : rgba(43, 125, 233);
     const D2D1_COLOR_F accentSoft = dark ? rgba(66, 133, 244, 0.22f) : rgba(26, 115, 232, 0.14f);
-    const D2D1_COLOR_F textPrimary = dark ? rgba(246, 248, 252, 0.96f) : rgba(22, 25, 31, 0.95f);
-    const D2D1_COLOR_F textSecondary = dark ? rgba(212, 218, 228, 0.80f) : rgba(68, 76, 88, 0.84f);
-    const D2D1_COLOR_F textTertiary = dark ? rgba(182, 190, 204, 0.62f) : rgba(94, 102, 116, 0.74f);
+    const D2D1_COLOR_F textPrimary = dark ? rgba(246, 248, 252, 1.0f) : rgba(18, 20, 24, 1.0f);
+    const D2D1_COLOR_F textSecondary = dark ? rgba(214, 220, 230, 0.90f) : rgba(48, 54, 64, 1.0f);
+    const D2D1_COLOR_F textTertiary = dark ? rgba(186, 194, 208, 0.78f) : rgba(74, 82, 96, 1.0f);
     const D2D1_COLOR_F trackBg = dark ? rgba(255, 255, 255, 0.18f) : rgba(0, 0, 0, 0.14f);
     const D2D1_COLOR_F pillBg = dark ? rgba(255, 255, 255, 0.09f) : rgba(0, 0, 0, 0.06f);
     const D2D1_COLOR_F hoverBg = dark ? rgba(255, 255, 255, 0.14f) : rgba(0, 0, 0, 0.09f);
@@ -896,13 +896,13 @@ void Renderer::renderPopover(const UiModel& model) {
 
     d2dContext_->SetDpi(96.0f * dpiScale_, 96.0f * dpiScale_);
     d2dContext_->SetTarget(popTargetBitmap_.Get());
-    d2dContext_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    d2dContext_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
 
     const bool dark = model.darkMode;
     const D2D1_COLOR_F accent = dark ? rgba(66, 133, 244) : rgba(26, 115, 232);
     const D2D1_COLOR_F accentHover = dark ? rgba(102, 157, 246) : rgba(43, 125, 233);
-    const D2D1_COLOR_F textPrimary = dark ? rgba(246, 248, 252, 0.96f) : rgba(22, 25, 31, 0.95f);
-    const D2D1_COLOR_F textTertiary = dark ? rgba(182, 190, 204, 0.62f) : rgba(94, 102, 116, 0.74f);
+    const D2D1_COLOR_F textPrimary = dark ? rgba(246, 248, 252, 1.0f) : rgba(18, 20, 24, 1.0f);
+    const D2D1_COLOR_F textTertiary = dark ? rgba(186, 194, 208, 0.78f) : rgba(74, 82, 96, 1.0f);
     const D2D1_COLOR_F trackBg = dark ? rgba(255, 255, 255, 0.20f) : rgba(0, 0, 0, 0.14f);
     const D2D1_COLOR_F popTint = dark ? rgba(30, 34, 42, 0.92f) : rgba(250, 252, 255, 0.94f);
     const D2D1_COLOR_F popBorder = dark ? rgba(255, 255, 255, 0.16f) : rgba(0, 0, 0, 0.10f);

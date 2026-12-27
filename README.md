@@ -35,4 +35,4 @@ No library scanning. No playlists. No Electron or WebView2 bloat. Open an audio 
 ## Zero-Local-Setup Cloud Builds
 This repository compiles automatically on GitHub Actions (`windows-latest`):
 1. Push to `main` (or trigger **Build Boring Audio Player** manually in the **Actions** tab) to download the portable `.zip` artifact.
-2. Push a version tag like `v1.4.2` (or check the draft release option on manual run) to generate a **GitHub Draft Release** automatically.
+2. Push a version tag like `v1.0.0` (or check the draft release option on manual run) to generate a **GitHub Draft Release** automatically.
