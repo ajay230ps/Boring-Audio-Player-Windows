@@ -2,10 +2,6 @@
 
 101 ICON "app.ico"
 
-// Embedded variable fonts (SIL OFL 1.1)
-201 RCDATA "RobotoMono.ttf"
-210 RCDATA "GoogleSansFlex.ttf"
-
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION 1,0,0,0
  PRODUCTVERSION 1,0,0,0

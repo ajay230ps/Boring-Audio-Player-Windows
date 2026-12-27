@@ -31,7 +31,7 @@
 
 namespace {
 constexpr DWORD kDwmwcpRound = 2;
-constexpr DWORD kDwmsbtTransientWindow = 3; // Windows 11 Acrylic backdrop
+constexpr DWORD kDwmsbtMainWindow = 2; // Windows 11 Mica backdrop
 
 enum ContextMenuId : UINT {
     IDM_THEME_SYSTEM = 1011,
@@ -191,7 +191,7 @@ void PopupWindow::applyDwmStyling(HWND targetHwnd, bool isMainWindow) {
     COLORREF captionNone = DWMWA_COLOR_NONE;
     DwmSetWindowAttribute(targetHwnd, DWMWA_CAPTION_COLOR, &captionNone, sizeof(captionNone));
 
-    DWORD backdrop = kDwmsbtTransientWindow;
+    DWORD backdrop = kDwmsbtMainWindow;
     HRESULT hr = DwmSetWindowAttribute(targetHwnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
     if (isMainWindow) {
         acrylicActive_ = SUCCEEDED(hr);

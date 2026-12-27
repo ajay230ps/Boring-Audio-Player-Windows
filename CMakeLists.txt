@@ -35,41 +35,6 @@ if(NOT EXISTS "${MPV_INCLUDE_DIR}/mpv/client.h")
     message(FATAL_ERROR "Could not find mpv/client.h in MPV_INCLUDE_DIR='${MPV_INCLUDE_DIR}'. Pass -DMPV_INCLUDE_DIR=<path>.")
 endif()
 
-# Embedded fonts prepared by CI (or downloaded automatically on local configure)
-set(EMBEDDED_FONT_DIR "${CMAKE_SOURCE_DIR}/third_party/fonts" CACHE PATH "Directory containing RobotoMono.ttf and GoogleSansFlex.ttf")
-
-if(NOT EXISTS "${EMBEDDED_FONT_DIR}/RobotoMono.ttf")
-    file(MAKE_DIRECTORY "${EMBEDDED_FONT_DIR}")
-    message(STATUS "Downloading Roboto Mono variable font (OFL)...")
-    file(DOWNLOAD
-        "https://github.com/google/fonts/raw/refs/heads/main/ofl/robotomono/RobotoMono%5Bwght%5D.ttf"
-        "${EMBEDDED_FONT_DIR}/RobotoMono.ttf"
-        STATUS _RM_STATUS
-    )
-    list(GET _RM_STATUS 0 _RM_CODE)
-    if(NOT _RM_CODE EQUAL 0)
-        message(FATAL_ERROR "Failed to download RobotoMono.ttf: ${_RM_STATUS}")
-    endif()
-endif()
-
-if(NOT EXISTS "${EMBEDDED_FONT_DIR}/GoogleSansFlex.ttf")
-    file(MAKE_DIRECTORY "${EMBEDDED_FONT_DIR}")
-    message(STATUS "Downloading Google Sans Flex variable font (OFL)...")
-    file(DOWNLOAD
-        "https://github.com/google/fonts/raw/refs/heads/main/ofl/googlesansflex/GoogleSansFlex%5BROND,opsz,slnt,wdth,wght%5D.ttf"
-        "${EMBEDDED_FONT_DIR}/GoogleSansFlex.ttf"
-        STATUS _GSF_STATUS
-    )
-    list(GET _GSF_STATUS 0 _GSF_CODE)
-    if(NOT _GSF_CODE EQUAL 0)
-        message(FATAL_ERROR "Failed to download GoogleSansFlex.ttf: ${_GSF_STATUS}")
-    endif()
-endif()
-
-set_source_files_properties(assets/app.rc PROPERTIES
-    INCLUDE_DIRECTORIES "${EMBEDDED_FONT_DIR}"
-)
-
 add_executable(BoringAudioPlayer WIN32
     src/main.cpp
     src/audio_engine.h
@@ -91,7 +56,6 @@ add_executable(BoringAudioPlayer WIN32
 target_include_directories(BoringAudioPlayer PRIVATE
     "${CMAKE_SOURCE_DIR}/src"
     "${MPV_INCLUDE_DIR}"
-    "${EMBEDDED_FONT_DIR}"
     "${taglib_SOURCE_DIR}/taglib"
     "${taglib_SOURCE_DIR}/taglib/toolkit"
     "${taglib_SOURCE_DIR}/taglib/flac"

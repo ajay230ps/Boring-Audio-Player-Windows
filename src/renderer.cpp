@@ -10,9 +10,6 @@ using Microsoft::WRL::ComPtr;
 
 namespace {
 constexpr float kPi = 3.14159265358979323846f;
-constexpr UINT kResRobotoMono = 201;
-constexpr UINT kResGoogleSansFlex = 210;
-
 bool ptInRect(float x, float y, const D2D1_RECT_F& r) {
     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 }
@@ -31,13 +28,6 @@ Renderer::~Renderer() {
     pillFmt_.Reset();
     popValFmt_.Reset();
     tenFmt_.Reset();
-    sansFontCollection_.Reset();
-    monoFontCollection_.Reset();
-    if (dwriteFactory5_ && inMemoryFontLoader_) {
-        dwriteFactory5_->UnregisterFontFileLoader(inMemoryFontLoader_.Get());
-    }
-    inMemoryFontLoader_.Reset();
-    dwriteFactory5_.Reset();
     dwriteFactory_.Reset();
 }
 
@@ -59,7 +49,6 @@ bool Renderer::initialize(HWND mainHwnd, HWND popoverHwnd, float dpiScale) {
     if (popoverHwnd_ && !createPopoverSwapChainTarget(popPixelW_, popPixelH_)) {
         return false;
     }
-    loadCustomFonts();
     createTextFormats();
     return true;
 }
@@ -74,19 +63,11 @@ bool Renderer::createDeviceResources() {
         return false;
     }
 
-    HRESULT dwHr = DWriteCreateFactory(
-        DWRITE_FACTORY_TYPE_SHARED,
-        __uuidof(IDWriteFactory5),
-        reinterpret_cast<IUnknown**>(dwriteFactory5_.GetAddressOf()));
-    if (SUCCEEDED(dwHr) && dwriteFactory5_) {
-        dwriteFactory5_.As(&dwriteFactory_);
-    } else {
-        if (FAILED(DWriteCreateFactory(
-                DWRITE_FACTORY_TYPE_SHARED,
-                __uuidof(IDWriteFactory),
-                reinterpret_cast<IUnknown**>(dwriteFactory_.GetAddressOf())))) {
-            return false;
-        }
+    if (FAILED(DWriteCreateFactory(
+            DWRITE_FACTORY_TYPE_SHARED,
+            __uuidof(IDWriteFactory),
+            reinterpret_cast<IUnknown**>(dwriteFactory_.GetAddressOf())))) {
+        return false;
     }
 
     if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wicFactory_)))) {
@@ -202,85 +183,6 @@ bool Renderer::createPopoverSwapChainTarget(UINT pixelWidth, UINT pixelHeight) {
     return SUCCEEDED(d2dContext_->CreateBitmapFromDxgiSurface(surface.Get(), &props, &popTargetBitmap_));
 }
 
-std::wstring Renderer::selectFamilyName(IDWriteFontCollection1* collection, const wchar_t* preferredFamily) {
-    if (!collection) return preferredFamily;
-
-    UINT32 index = 0;
-    BOOL exists = FALSE;
-    if (SUCCEEDED(collection->FindFamilyName(preferredFamily, &index, &exists)) && exists) {
-        return preferredFamily;
-    }
-
-    // Variable fonts split named instances across WSS families; pick the shortest name (base family)
-    std::wstring best;
-    const UINT32 count = collection->GetFontFamilyCount();
-    for (UINT32 i = 0; i < count; ++i) {
-        ComPtr<IDWriteFontFamily> family;
-        if (FAILED(collection->GetFontFamily(i, &family)) || !family) continue;
-        ComPtr<IDWriteLocalizedStrings> names;
-        if (FAILED(family->GetFamilyNames(&names)) || !names || names->GetCount() == 0) continue;
-        UINT32 len = 0;
-        if (FAILED(names->GetStringLength(0, &len)) || len == 0) continue;
-        std::wstring candidate(len, L'\0');
-        if (FAILED(names->GetString(0, candidate.data(), len + 1))) continue;
-        if (best.empty() || candidate.size() < best.size()) {
-            best = candidate;
-        }
-    }
-    return best.empty() ? preferredFamily : best;
-}
-
-bool Renderer::loadEmbeddedVariableFont(
-    UINT resourceId,
-    const wchar_t* preferredFamily,
-    ComPtr<IDWriteFontCollection1>& outCollection,
-    std::wstring& outFamily) {
-    if (!dwriteFactory5_ || !inMemoryFontLoader_) return false;
-
-    HMODULE mod = GetModuleHandleW(nullptr);
-    HRSRC res = FindResourceW(mod, MAKEINTRESOURCEW(resourceId), RT_RCDATA);
-    if (!res) return false;
-    HGLOBAL hMem = LoadResource(mod, res);
-    if (!hMem) return false;
-    void* data = LockResource(hMem);
-    DWORD size = SizeofResource(mod, res);
-    if (!data || size == 0) return false;
-
-    ComPtr<IDWriteFontSetBuilder1> builder;
-    if (FAILED(dwriteFactory5_->CreateFontSetBuilder(&builder))) return false;
-
-    ComPtr<IDWriteFontFile> fontFile;
-    if (FAILED(inMemoryFontLoader_->CreateInMemoryFontFileReference(
-            dwriteFactory5_.Get(), data, static_cast<UINT32>(size), nullptr, &fontFile))) {
-        return false;
-    }
-    if (FAILED(builder->AddFontFile(fontFile.Get()))) return false;
-
-    ComPtr<IDWriteFontSet> fontSet;
-    if (FAILED(builder->CreateFontSet(&fontSet))) return false;
-    if (FAILED(dwriteFactory5_->CreateFontCollectionFromFontSet(fontSet.Get(), &outCollection))) {
-        return false;
-    }
-    outFamily = selectFamilyName(outCollection.Get(), preferredFamily);
-    return true;
-}
-
-void Renderer::loadCustomFonts() {
-    if (dwriteFactory5_) {
-        if (SUCCEEDED(dwriteFactory5_->CreateInMemoryFontFileLoader(&inMemoryFontLoader_))) {
-            if (FAILED(dwriteFactory5_->RegisterFontFileLoader(inMemoryFontLoader_.Get()))) {
-                inMemoryFontLoader_.Reset();
-            }
-        }
-    }
-
-    // 1. Song Name / Artist / Album: Embedded Google Sans Flex (SIL OFL 1.1)
-    loadEmbeddedVariableFont(kResGoogleSansFlex, L"Google Sans Flex", sansFontCollection_, sansFontFamily_);
-
-    // 2. All other UI elements: Embedded Roboto Mono (SIL OFL 1.1)
-    loadEmbeddedVariableFont(kResRobotoMono, L"Roboto Mono", monoFontCollection_, monoFontFamily_);
-}
-
 std::wstring Renderer::resolveSystemFont(const std::vector<const wchar_t*>& candidates, const wchar_t* fallback) const {
     if (!dwriteFactory_) return fallback;
     ComPtr<IDWriteFontCollection> collection;
@@ -297,22 +199,19 @@ std::wstring Renderer::resolveSystemFont(const std::vector<const wchar_t*>& cand
 }
 
 void Renderer::createTextFormats() {
-    IDWriteFontCollection* sansColl = sansFontCollection_ ? sansFontCollection_.Get() : nullptr;
-    std::wstring sansFamily = sansColl
-        ? sansFontFamily_
-        : resolveSystemFont({ L"Google Sans Flex", L"Segoe UI Variable Display", L"Segoe UI" }, L"Segoe UI");
+    std::wstring uiFont = resolveSystemFont(
+        { L"Segoe UI Variable Text", L"Segoe UI Variable Display", L"Segoe UI" },
+        L"Segoe UI");
+    std::wstring titleFont = resolveSystemFont(
+        { L"Segoe UI Variable Display", L"Segoe UI Variable Text", L"Segoe UI" },
+        L"Segoe UI");
 
-    IDWriteFontCollection* monoColl = monoFontCollection_ ? monoFontCollection_.Get() : nullptr;
-    std::wstring monoFamily = monoColl
-        ? monoFontFamily_
-        : resolveSystemFont({ L"Roboto Mono", L"Cascadia Mono", L"Consolas" }, L"Consolas");
-
-    auto makeFmt = [&](const std::wstring& family, IDWriteFontCollection* coll,
+    auto makeFmt = [&](const std::wstring& family,
                        DWRITE_FONT_WEIGHT weight, float size,
                        DWRITE_TEXT_ALIGNMENT align, DWRITE_PARAGRAPH_ALIGNMENT valign,
                        bool addEllipsis, ComPtr<IDWriteTextFormat>& out) {
         dwriteFactory_->CreateTextFormat(
-            family.c_str(), coll, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
+            family.c_str(), nullptr, weight, DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL,
             size, L"en-us", &out);
         if (out) {
             out->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
@@ -324,28 +223,17 @@ void Renderer::createTextFormats() {
                 dwriteFactory_->CreateEllipsisTrimmingSign(out.Get(), &ellipsis);
                 out->SetTrimming(&trim, ellipsis.Get());
             }
-
-            // Explicitly set the OpenType 'wght' axis on Windows 10 2004+ / Windows 11 variable fonts
-            // so Regular (400), SemiBold (600), and Bold (700) always render cleanly from single TTFs.
-            ComPtr<IDWriteTextFormat3> tf3;
-            if (SUCCEEDED(out.As(&tf3)) && tf3) {
-                DWRITE_FONT_AXIS_VALUE axis{ DWRITE_FONT_AXIS_TAG_WEIGHT, static_cast<FLOAT>(weight) };
-                tf3->SetFontAxisValues(&axis, 1);
-            }
         }
     };
 
-    // Google Sans Flex: Song Name + Artist · Album
-    makeFmt(sansFamily, sansColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 14.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, titleFmt_);
-    makeFmt(sansFamily, sansColl, DWRITE_FONT_WEIGHT_REGULAR, 11.4f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
-
-    // Roboto Mono: all technical & UI chrome elements
-    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.2f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
-    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_MEDIUM, 9.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeLeftFmt_);
-    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_MEDIUM, 9.8f, DWRITE_TEXT_ALIGNMENT_TRAILING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR, false, timeRightFmt_);
-    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.5f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
-    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_SEMI_BOLD, 9.4f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
-    makeFmt(monoFamily, monoColl, DWRITE_FONT_WEIGHT_BOLD, 7.0f, DWRITE_TEXT_ALIGNMENT_CENTER, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
+    makeFmt(titleFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 15.0f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, titleFmt_);
+    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_REGULAR,   11.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
+    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_SEMI_BOLD,  9.5f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
+    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_REGULAR,   10.0f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeLeftFmt_);
+    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_REGULAR,   10.0f, DWRITE_TEXT_ALIGNMENT_TRAILING,DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeRightFmt_);
+    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.0f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
+    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.0f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
+    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_BOLD,       7.2f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
 }
 
 void Renderer::resize(UINT mainPixelW, UINT mainPixelH, UINT popPixelW, UINT popPixelH, float dpiScale) {

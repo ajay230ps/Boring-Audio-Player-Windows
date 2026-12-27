@@ -86,15 +86,8 @@ private:
     bool createMainSwapChainTarget(UINT pixelWidth, UINT pixelHeight);
     bool createPopoverSwapChainTarget(UINT pixelWidth, UINT pixelHeight);
 
-    void loadCustomFonts();
-    bool loadEmbeddedVariableFont(
-        UINT resourceId,
-        const wchar_t* preferredFamily,
-        Microsoft::WRL::ComPtr<IDWriteFontCollection1>& outCollection,
-        std::wstring& outFamily);
     void createTextFormats();
 
-    static std::wstring selectFamilyName(IDWriteFontCollection1* collection, const wchar_t* preferredFamily);
     std::wstring resolveSystemFont(const std::vector<const wchar_t*>& candidates, const wchar_t* fallback) const;
 
     void drawSeek10Icon(float cx, float cy, bool forward, D2D1_COLOR_F color);
@@ -154,16 +147,6 @@ private:
     Microsoft::WRL::ComPtr<ID2D1DeviceContext> d2dContext_;
 
     Microsoft::WRL::ComPtr<IDWriteFactory> dwriteFactory_;
-    Microsoft::WRL::ComPtr<IDWriteFactory5> dwriteFactory5_;
-    Microsoft::WRL::ComPtr<IDWriteInMemoryFontFileLoader> inMemoryFontLoader_;
-
-    // Embedded SIL OFL variable font collections:
-    // Google Sans Flex (Song Name, Artist, Album) + Roboto Mono (all UI chrome)
-    Microsoft::WRL::ComPtr<IDWriteFontCollection1> sansFontCollection_;
-    std::wstring sansFontFamily_;
-    Microsoft::WRL::ComPtr<IDWriteFontCollection1> monoFontCollection_;
-    std::wstring monoFontFamily_;
-
     Microsoft::WRL::ComPtr<IDWriteTextFormat> titleFmt_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> subFmt_;
     Microsoft::WRL::ComPtr<IDWriteTextFormat> techFmt_;
