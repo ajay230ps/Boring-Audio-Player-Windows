@@ -517,7 +517,7 @@ void Renderer::render(const UiModel& model) {
 
     d2dContext_->SetDpi(96.0f * dpiScale_, 96.0f * dpiScale_);
     d2dContext_->SetTarget(targetBitmap_.Get());
-    d2dContext_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+    d2dContext_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
 
     const bool dark = model.darkMode;
     const D2D1_COLOR_F accent = dark ? rgba(66, 133, 244) : rgba(26, 115, 232);
@@ -784,7 +784,7 @@ void Renderer::renderPopover(const UiModel& model) {
 
     d2dContext_->SetDpi(96.0f * dpiScale_, 96.0f * dpiScale_);
     d2dContext_->SetTarget(popTargetBitmap_.Get());
-    d2dContext_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_CLEARTYPE);
+    d2dContext_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
 
     const bool dark = model.darkMode;
     const D2D1_COLOR_F accent = dark ? rgba(66, 133, 244) : rgba(26, 115, 232);
