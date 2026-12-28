@@ -192,4 +192,37 @@ TrackMetadata extractFromFile(const std::wstring& filePath) {
     return meta;
 }
 
+
+std::wstring buildQualityBadge(
+    const std::wstring& formatLabel,
+    int /*bitsPerSample*/,
+    int sampleRateHz,
+    int bitrateKbps) {
+    std::wstring f = formatLabel;
+    for (auto& ch : f) ch = static_cast<wchar_t>(towupper(ch));
+
+    // Surround / Dolby formats
+    if (f.find(L"ATMOS") != std::wstring::npos) return L"Dolby Atmos";
+    if (f.find(L"AC3") != std::wstring::npos || f.find(L"EAC3") != std::wstring::npos ||
+        f.find(L"E-AC-3") != std::wstring::npos || f.find(L"AC-3") != std::wstring::npos ||
+        f.find(L"TRUEHD") != std::wstring::npos || f.find(L"DOLBY") != std::wstring::npos) {
+        return L"Dolby";
+    }
+    if (f.find(L"DTS") != std::wstring::npos) return L"DTS";
+
+    // Lossless codecs (Apple Music threshold: > 48 kHz = Hi-Res Lossless)
+    if (f == L"FLAC" || f == L"ALAC" || f == L"WAV" || f == L"AIFF" || f == L"AIF" ||
+        f == L"APE" || f == L"WV" || f == L"WAVPACK" || f == L"MLP" || f == L"PCM" ||
+        f == L"MKA" || f == L"TAK" || f == L"TTA") {
+        return (sampleRateHz > 48000) ? L"Hi-Res Lossless" : L"Lossless";
+    }
+
+    // Lossy codecs
+    if (f == L"OPUS") {
+        return (bitrateKbps >= 160) ? L"High Quality" : L"Standard";
+    }
+    if (bitrateKbps >= 256) return L"High Quality";
+    return L"Standard";
+}
+
 } // namespace metadata

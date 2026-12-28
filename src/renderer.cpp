@@ -205,6 +205,9 @@ void Renderer::createTextFormats() {
     std::wstring titleFont = resolveSystemFont(
         { L"Segoe UI Variable Display", L"Segoe UI Variable Text", L"Segoe UI" },
         L"Segoe UI");
+    std::wstring monoFont = resolveSystemFont(
+        { L"Consolas", L"Cascadia Mono", L"Lucida Console", L"Courier New" },
+        L"Consolas");
 
     auto makeFmt = [&](const std::wstring& family,
                        DWRITE_FONT_WEIGHT weight, float size,
@@ -228,12 +231,12 @@ void Renderer::createTextFormats() {
 
     makeFmt(titleFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 15.0f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, titleFmt_);
     makeFmt(uiFont,    DWRITE_FONT_WEIGHT_REGULAR,   11.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
-    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_SEMI_BOLD,  9.5f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
-    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_REGULAR,   10.0f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeLeftFmt_);
-    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_REGULAR,   10.0f, DWRITE_TEXT_ALIGNMENT_TRAILING,DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeRightFmt_);
-    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.0f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
-    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.0f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
-    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_BOLD,       7.2f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD,  9.4f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_REGULAR,    9.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeLeftFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_REGULAR,    9.8f, DWRITE_TEXT_ALIGNMENT_TRAILING,DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeRightFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD,  9.8f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD,  9.8f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_BOLD,       7.2f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
 }
 
 void Renderer::resize(UINT mainPixelW, UINT mainPixelH, UINT popPixelW, UINT popPixelH, float dpiScale) {
@@ -341,6 +344,7 @@ double Renderer::speedToRatio(double speed) {
 UiHit Renderer::hitTest(float dipX, float dipY) const {
     if (ptInRect(dipX, dipY, closeBtnRect())) return UiHit::CloseBtn;
     if (ptInRect(dipX, dipY, minBtnRect())) return UiHit::MinimizeBtn;
+    if (ptInRect(dipX, dipY, lastTechPillRect_)) return UiHit::TechPill;
     if (ptInRect(dipX, dipY, seekHitRect())) return UiHit::SeekBar;
     if (ptInRect(dipX, dipY, speedBtnRect())) return UiHit::SpeedBtn;
     if (ptInRect(dipX, dipY, back10BtnRect())) return UiHit::SeekBack10Btn;
@@ -615,12 +619,14 @@ void Renderer::render(const UiModel& model) {
             model.subtitle.c_str(), static_cast<UINT32>(model.subtitle.size()),
             subFmt_.Get(), D2D1::RectF(114.0f, 46.0f, 368.0f, 64.0f), brush_.Get());
     }
-    if (techFmt_ && !model.techInfoLine.empty()) {
+    const std::wstring& badgeText = (model.showTechDetails || model.qualityBadge.empty())
+        ? model.techInfoLine : model.qualityBadge;
+    if (techFmt_ && !badgeText.empty()) {
         ComPtr<IDWriteTextLayout> layout;
-        float textWidth = 140.0f;
+        float textWidth = 100.0f;
         if (SUCCEEDED(dwriteFactory_->CreateTextLayout(
-                model.techInfoLine.c_str(),
-                static_cast<UINT32>(model.techInfoLine.size()),
+                badgeText.c_str(),
+                static_cast<UINT32>(badgeText.size()),
                 techFmt_.Get(),
                 240.0f,
                 21.0f,
@@ -633,13 +639,14 @@ void Renderer::render(const UiModel& model) {
 
         float pillW = std::clamp(textWidth + 16.0f, 52.0f, 254.0f);
         D2D1_RECT_F pillR = D2D1::RectF(114.0f, 71.0f, 114.0f + pillW, 92.0f);
+        lastTechPillRect_ = pillR;
 
-        brush_->SetColor(pillBg);
+        brush_->SetColor(model.hovered == UiHit::TechPill ? hoverBg : pillBg);
         d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(pillR, 6.0f, 6.0f), brush_.Get());
 
         brush_->SetColor(textSecondary);
         d2dContext_->DrawText(
-            model.techInfoLine.c_str(), static_cast<UINT32>(model.techInfoLine.size()),
+            badgeText.c_str(), static_cast<UINT32>(badgeText.size()),
             techFmt_.Get(), D2D1::RectF(pillR.left + 6.0f, pillR.top, pillR.right - 6.0f, pillR.bottom), brush_.Get());
     }
 

@@ -26,4 +26,9 @@ std::wstring buildTechInfoLine(
     int bitsPerSample,
     int sampleRateHz,
     int bitrateKbps);
+std::wstring buildQualityBadge(
+    const std::wstring& formatLabel,
+    int bitsPerSample,
+    int sampleRateHz,
+    int bitrateKbps);
 } // namespace metadata

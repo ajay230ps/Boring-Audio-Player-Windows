@@ -31,7 +31,7 @@
 
 namespace {
 constexpr DWORD kDwmwcpRound = 2;
-constexpr DWORD kDwmsbtMainWindow = 2; // Windows 11 Mica backdrop
+constexpr DWORD kDwmsbtTransientWindow = 3; // Windows 11 Acrylic backdrop
 
 enum ContextMenuId : UINT {
     IDM_THEME_SYSTEM = 1011,
@@ -191,7 +191,7 @@ void PopupWindow::applyDwmStyling(HWND targetHwnd, bool isMainWindow) {
     COLORREF captionNone = DWMWA_COLOR_NONE;
     DwmSetWindowAttribute(targetHwnd, DWMWA_CAPTION_COLOR, &captionNone, sizeof(captionNone));
 
-    DWORD backdrop = kDwmsbtMainWindow;
+    DWORD backdrop = kDwmsbtTransientWindow;
     HRESULT hr = DwmSetWindowAttribute(targetHwnd, DWMWA_SYSTEMBACKDROP_TYPE, &backdrop, sizeof(backdrop));
     if (isMainWindow) {
         acrylicActive_ = SUCCEEDED(hr);
@@ -338,6 +338,11 @@ void PopupWindow::refreshMetadataDisplay() {
     int bitrate = (metadata_.bitrateKbps > 0) ? metadata_.bitrateKbps : st.mpvBitrateKbps;
 
     ui_.techInfoLine = metadata::buildTechInfoLine(
+        metadata_.formatLabel,
+        metadata_.bitsPerSample,
+        sampleRate,
+        bitrate);
+    ui_.qualityBadge = metadata::buildQualityBadge(
         metadata_.formatLabel,
         metadata_.bitsPerSample,
         sampleRate,
@@ -822,6 +827,10 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
                 smtc_.updateTimeline(ui_.position, ui_.duration, true);
                 renderer_.render(ui_);
             }
+            return 0;
+        case UiHit::TechPill:
+            ui_.showTechDetails = !ui_.showTechDetails;
+            renderer_.render(ui_);
             return 0;
         case UiHit::SpeedBtn:
             if (ui_.activePopover == PopoverKind::Speed) {

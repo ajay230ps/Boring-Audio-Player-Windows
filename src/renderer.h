@@ -18,6 +18,7 @@ enum class UiHit {
     DragArea,
     MinimizeBtn,
     CloseBtn,
+    TechPill,
     SeekBar,
     SpeedBtn,
     SeekBack10Btn,
@@ -35,7 +36,9 @@ enum class PopoverKind {
 struct UiModel {
     std::wstring title;
     std::wstring subtitle;     // "Artist · Album" single line (v3 layout)
+    std::wstring qualityBadge; // "Lossless", "Hi-Res Lossless", "Dolby", "High Quality", "Standard"
     std::wstring techInfoLine; // "FLAC · 24-bit · 48 kHz · 1411 kbps"
+    bool showTechDetails = false;
     double position = 0.0;
     double duration = 0.0;
     double volume = 100.0;
@@ -158,5 +161,6 @@ private:
 
     Microsoft::WRL::ComPtr<IWICImagingFactory> wicFactory_;
     Microsoft::WRL::ComPtr<ID2D1Bitmap> albumArtBitmap_;
+    mutable D2D1_RECT_F lastTechPillRect_{ 114.0f, 71.0f, 220.0f, 92.0f };
     Microsoft::WRL::ComPtr<ID2D1SolidColorBrush> brush_;
 };
