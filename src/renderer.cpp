@@ -231,13 +231,13 @@ void Renderer::createTextFormats() {
 
     makeFmt(titleFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 15.0f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, titleFmt_);
     makeFmt(uiFont,    DWRITE_FONT_WEIGHT_REGULAR,   11.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.0f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
-    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.0f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, badgeFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_REGULAR,   10.2f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeLeftFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_REGULAR,   10.2f, DWRITE_TEXT_ALIGNMENT_TRAILING,DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeRightFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.2f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.2f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_BOLD,       7.4f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.5f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
+    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.2f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, badgeFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_MEDIUM,    10.5f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeLeftFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_MEDIUM,    10.5f, DWRITE_TEXT_ALIGNMENT_TRAILING,DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeRightFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.5f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.5f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_BOLD,       7.5f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
 }
 
 void Renderer::resize(UINT mainPixelW, UINT mainPixelH, UINT popPixelW, UINT popPixelH, float dpiScale) {
@@ -382,47 +382,38 @@ double Renderer::popoverSpeedFromX(float dipX) const {
 void Renderer::drawQualityBadgeIcon(const std::wstring& badge, float cx, float cy, D2D1_COLOR_F color) {
     brush_->SetColor(color);
 
-    // Helper: continuous Apple Music-style flowing sine wave (Lossless & Hi-Res Lossless)
+    // Helper: tighter, overlapping 3-crest Apple Music-style ribbon wave (Lossless & Hi-Res Lossless)
     auto drawAppleWave = [&]() {
-        ComPtr<ID2D1PathGeometry> geo;
-        ComPtr<ID2D1GeometrySink> sink;
-        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geo)) &&
-            SUCCEEDED(geo->Open(&sink))) {
-            sink->BeginFigure(D2D1::Point2F(cx - 5.2f, cy + 0.6f), D2D1_FIGURE_BEGIN_HOLLOW);
-            sink->AddBezier(D2D1::BezierSegment(
-                D2D1::Point2F(cx - 3.9f, cy - 4.8f),
-                D2D1::Point2F(cx - 2.3f, cy - 4.8f),
-                D2D1::Point2F(cx - 1.3f, cy + 0.2f)));
-            sink->AddBezier(D2D1::BezierSegment(
-                D2D1::Point2F(cx - 0.3f, cy + 4.8f),
-                D2D1::Point2F(cx + 1.1f, cy + 4.8f),
-                D2D1::Point2F(cx + 2.1f, cy - 0.2f)));
-            sink->AddBezier(D2D1::BezierSegment(
-                D2D1::Point2F(cx + 3.0f, cy - 4.0f),
-                D2D1::Point2F(cx + 4.2f, cy - 3.6f),
-                D2D1::Point2F(cx + 5.2f, cy + 0.8f)));
-            sink->EndFigure(D2D1_FIGURE_END_OPEN);
-            sink->Close();
-            d2dContext_->DrawGeometry(geo.Get(), brush_.Get(), 1.25f);
-        }
-        // Second subtle offset wave for ribbon feel
-        ComPtr<ID2D1PathGeometry> geo2;
-        ComPtr<ID2D1GeometrySink> sink2;
-        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geo2)) &&
-            SUCCEEDED(geo2->Open(&sink2))) {
-            sink2->BeginFigure(D2D1::Point2F(cx - 4.4f, cy + 1.8f), D2D1_FIGURE_BEGIN_HOLLOW);
-            sink2->AddBezier(D2D1::BezierSegment(
-                D2D1::Point2F(cx - 3.1f, cy - 2.8f),
-                D2D1::Point2F(cx - 1.6f, cy - 2.6f),
-                D2D1::Point2F(cx - 0.5f, cy + 1.2f)));
-            sink2->AddBezier(D2D1::BezierSegment(
-                D2D1::Point2F(cx + 0.5f, cy + 4.4f),
-                D2D1::Point2F(cx + 2.0f, cy + 4.2f),
-                D2D1::Point2F(cx + 3.1f, cy + 0.2f)));
-            sink2->EndFigure(D2D1_FIGURE_END_OPEN);
-            sink2->Close();
-            d2dContext_->DrawGeometry(geo2.Get(), brush_.Get(), 1.0f);
-        }
+        auto strokeWave = [&](float xOff, float yScale, float strokeW, float alphaMul) {
+            ComPtr<ID2D1PathGeometry> geo;
+            ComPtr<ID2D1GeometrySink> sink;
+            if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geo)) &&
+                SUCCEEDED(geo->Open(&sink))) {
+                sink->BeginFigure(D2D1::Point2F(cx - 5.4f + xOff, cy + 0.8f * yScale), D2D1_FIGURE_BEGIN_HOLLOW);
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(cx - 4.3f + xOff, cy - 5.2f * yScale),
+                    D2D1::Point2F(cx - 2.9f + xOff, cy - 5.2f * yScale),
+                    D2D1::Point2F(cx - 1.9f + xOff, cy + 0.0f)));
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(cx - 0.9f + xOff, cy + 5.2f * yScale),
+                    D2D1::Point2F(cx + 0.5f + xOff, cy + 5.2f * yScale),
+                    D2D1::Point2F(cx + 1.5f + xOff, cy + 0.0f)));
+                sink->AddBezier(D2D1::BezierSegment(
+                    D2D1::Point2F(cx + 2.5f + xOff, cy - 4.4f * yScale),
+                    D2D1::Point2F(cx + 3.8f + xOff, cy - 4.4f * yScale),
+                    D2D1::Point2F(cx + 4.8f + xOff, cy + 0.8f * yScale)));
+                sink->EndFigure(D2D1_FIGURE_END_OPEN);
+                sink->Close();
+                D2D1_COLOR_F c = color;
+                c.a *= alphaMul;
+                brush_->SetColor(c);
+                d2dContext_->DrawGeometry(geo.Get(), brush_.Get(), strokeW);
+            }
+        };
+        strokeWave(-0.55f, 0.92f, 1.05f, 0.72f);
+        strokeWave(0.15f,  1.00f, 1.25f, 1.00f);
+        strokeWave(0.85f,  0.76f, 0.95f, 0.58f);
+        brush_->SetColor(color);
     };
 
     // Helper: Apple Music-style opposing double-D emblem (Dolby & Dolby Atmos)
@@ -650,6 +641,21 @@ void Renderer::render(const UiModel& model) {
     d2dContext_->SetDpi(96.0f * dpiScale_, 96.0f * dpiScale_);
     d2dContext_->SetTarget(targetBitmap_.Get());
     d2dContext_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    {
+        Microsoft::WRL::ComPtr<IDWriteRenderingParams> baseParams;
+        Microsoft::WRL::ComPtr<IDWriteRenderingParams> customParams;
+        if (dwriteFactory_ && SUCCEEDED(dwriteFactory_->CreateRenderingParams(&baseParams)) && baseParams) {
+            if (SUCCEEDED(dwriteFactory_->CreateCustomRenderingParams(
+                    baseParams->GetGamma(),
+                    baseParams->GetEnhancedContrast(),
+                    baseParams->GetClearTypeLevel(),
+                    baseParams->GetPixelGeometry(),
+                    DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC,
+                    &customParams)) && customParams) {
+                d2dContext_->SetTextRenderingParams(customParams.Get());
+            }
+        }
+    }
 
     const bool dark = model.darkMode;
     const D2D1_COLOR_F accent = dark ? rgba(66, 133, 244) : rgba(26, 115, 232);
