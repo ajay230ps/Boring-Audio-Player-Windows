@@ -206,7 +206,7 @@ void Renderer::createTextFormats() {
         { L"Segoe UI Variable Display", L"Segoe UI Variable Text", L"Segoe UI" },
         L"Segoe UI");
     std::wstring monoFont = resolveSystemFont(
-        { L"Consolas", L"Cascadia Mono", L"Lucida Console", L"Courier New" },
+        { L"IBM Plex Mono Condensed", L"IBM Plex Mono", L"Consolas", L"Cascadia Mono", L"Lucida Console", L"Courier New" },
         L"Consolas");
 
     auto makeFmt = [&](const std::wstring& family,
@@ -231,12 +231,13 @@ void Renderer::createTextFormats() {
 
     makeFmt(titleFont, DWRITE_FONT_WEIGHT_SEMI_BOLD, 15.0f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, titleFmt_);
     makeFmt(uiFont,    DWRITE_FONT_WEIGHT_REGULAR,   11.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, subFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD,  9.4f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_REGULAR,    9.8f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeLeftFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_REGULAR,    9.8f, DWRITE_TEXT_ALIGNMENT_TRAILING,DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeRightFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD,  9.8f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD,  9.8f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
-    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_BOLD,       7.2f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.0f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, true, techFmt_);
+    makeFmt(uiFont,    DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.0f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, badgeFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_REGULAR,   10.2f, DWRITE_TEXT_ALIGNMENT_LEADING, DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeLeftFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_REGULAR,   10.2f, DWRITE_TEXT_ALIGNMENT_TRAILING,DWRITE_PARAGRAPH_ALIGNMENT_NEAR,   false, timeRightFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.2f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, pillFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_SEMI_BOLD, 10.2f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, popValFmt_);
+    makeFmt(monoFont,  DWRITE_FONT_WEIGHT_BOLD,       7.4f, DWRITE_TEXT_ALIGNMENT_CENTER,  DWRITE_PARAGRAPH_ALIGNMENT_CENTER, false, tenFmt_);
 }
 
 void Renderer::resize(UINT mainPixelW, UINT mainPixelH, UINT popPixelW, UINT popPixelH, float dpiScale) {
@@ -376,6 +377,18 @@ double Renderer::popoverSpeedFromX(float dipX) const {
         return 0.25 + (ratio / 0.5) * 0.75;
     }
     return 1.0 + ((ratio - 0.5) / 0.5) * 1.0;
+}
+
+void Renderer::drawWaveformIcon(float cx, float cy, D2D1_COLOR_F color) {
+    brush_->SetColor(color);
+    const float heights[5] = { 3.5f, 6.5f, 9.0f, 6.5f, 3.5f };
+    const float spacing = 2.4f;
+    const float startX = cx - 2.0f * spacing;
+    for (int i = 0; i < 5; ++i) {
+        float x = startX + i * spacing;
+        float hh = heights[i] * 0.5f;
+        d2dContext_->DrawLine(D2D1::Point2F(x, cy - hh), D2D1::Point2F(x, cy + hh), brush_.Get(), 1.35f);
+    }
 }
 
 void Renderer::drawSeek10Icon(float cx, float cy, bool forward, D2D1_COLOR_F color) {
@@ -619,16 +632,14 @@ void Renderer::render(const UiModel& model) {
             model.subtitle.c_str(), static_cast<UINT32>(model.subtitle.size()),
             subFmt_.Get(), D2D1::RectF(114.0f, 46.0f, 368.0f, 64.0f), brush_.Get());
     }
-    const std::wstring& badgeText = (model.showTechDetails || model.qualityBadge.empty())
-        ? model.techInfoLine : model.qualityBadge;
-    if (techFmt_ && !badgeText.empty()) {
+    if (techFmt_ && !model.techInfoLine.empty()) {
         ComPtr<IDWriteTextLayout> layout;
-        float textWidth = 100.0f;
+        float textWidth = 140.0f;
         if (SUCCEEDED(dwriteFactory_->CreateTextLayout(
-                badgeText.c_str(),
-                static_cast<UINT32>(badgeText.size()),
+                model.techInfoLine.c_str(),
+                static_cast<UINT32>(model.techInfoLine.size()),
                 techFmt_.Get(),
-                240.0f,
+                246.0f,
                 21.0f,
                 &layout)) && layout) {
             DWRITE_TEXT_METRICS metrics{};
@@ -641,13 +652,46 @@ void Renderer::render(const UiModel& model) {
         D2D1_RECT_F pillR = D2D1::RectF(114.0f, 71.0f, 114.0f + pillW, 92.0f);
         lastTechPillRect_ = pillR;
 
-        brush_->SetColor(model.hovered == UiHit::TechPill ? hoverBg : pillBg);
+        brush_->SetColor(pillBg);
         d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(pillR, 6.0f, 6.0f), brush_.Get());
 
         brush_->SetColor(textSecondary);
         d2dContext_->DrawText(
-            badgeText.c_str(), static_cast<UINT32>(badgeText.size()),
+            model.techInfoLine.c_str(), static_cast<UINT32>(model.techInfoLine.size()),
             techFmt_.Get(), D2D1::RectF(pillR.left + 6.0f, pillR.top, pillR.right - 6.0f, pillR.bottom), brush_.Get());
+    }
+
+    // Centered quality badge (Segoe UI Variable + waveform icon) between seekbar and Play/Pause
+    if (badgeFmt_ && !model.qualityBadge.empty()) {
+        ComPtr<IDWriteTextLayout> blayout;
+        float bTextW = 48.0f;
+        if (SUCCEEDED(dwriteFactory_->CreateTextLayout(
+                model.qualityBadge.c_str(),
+                static_cast<UINT32>(model.qualityBadge.size()),
+                badgeFmt_.Get(),
+                180.0f,
+                19.0f,
+                &blayout)) && blayout) {
+            DWRITE_TEXT_METRICS bm{};
+            if (SUCCEEDED(blayout->GetMetrics(&bm))) {
+                bTextW = bm.widthIncludingTrailingWhitespace;
+            }
+        }
+
+        const float iconSlotW = 16.0f;
+        const float bPillW = std::clamp(iconSlotW + bTextW + 16.0f, 64.0f, 160.0f);
+        const float bLeft = (kCardWidth - bPillW) * 0.5f;
+        const D2D1_RECT_F bRect = D2D1::RectF(bLeft, 125.0f, bLeft + bPillW, 144.0f);
+
+        brush_->SetColor(pillBg);
+        d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(bRect, 6.0f, 6.0f), brush_.Get());
+
+        drawWaveformIcon(bRect.left + 13.0f, (bRect.top + bRect.bottom) * 0.5f, textSecondary);
+
+        brush_->SetColor(textSecondary);
+        d2dContext_->DrawText(
+            model.qualityBadge.c_str(), static_cast<UINT32>(model.qualityBadge.size()),
+            badgeFmt_.Get(), D2D1::RectF(bRect.left + 23.0f, bRect.top, bRect.right - 6.0f, bRect.bottom), brush_.Get());
     }
 
     // 4. Full-Width Clean Seekbar + Stacked Start / End Timestamps
