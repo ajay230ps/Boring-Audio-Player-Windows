@@ -93,7 +93,7 @@ private:
 
     std::wstring resolveSystemFont(const std::vector<const wchar_t*>& candidates, const wchar_t* fallback) const;
 
-    void drawWaveformIcon(float cx, float cy, D2D1_COLOR_F color);
+    void drawQualityBadgeIcon(const std::wstring& badge, float cx, float cy, D2D1_COLOR_F color);
     void drawSeek10Icon(float cx, float cy, bool forward, D2D1_COLOR_F color);
     void drawGaugeIcon(float cx, float cy, D2D1_COLOR_F color);
     void drawSpeakerIcon(float cx, float cy, double volume, bool muted, D2D1_COLOR_F color);

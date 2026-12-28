@@ -206,7 +206,7 @@ void Renderer::createTextFormats() {
         { L"Segoe UI Variable Display", L"Segoe UI Variable Text", L"Segoe UI" },
         L"Segoe UI");
     std::wstring monoFont = resolveSystemFont(
-        { L"IBM Plex Mono Condensed", L"IBM Plex Mono", L"Consolas", L"Cascadia Mono", L"Lucida Console", L"Courier New" },
+        { L"IBM Plex Sans Condensed", L"IBM Plex Mono", L"Consolas", L"Cascadia Mono", L"Lucida Console", L"Courier New" },
         L"Consolas");
 
     auto makeFmt = [&](const std::wstring& family,
@@ -379,15 +379,130 @@ double Renderer::popoverSpeedFromX(float dipX) const {
     return 1.0 + ((ratio - 0.5) / 0.5) * 1.0;
 }
 
-void Renderer::drawWaveformIcon(float cx, float cy, D2D1_COLOR_F color) {
+void Renderer::drawQualityBadgeIcon(const std::wstring& badge, float cx, float cy, D2D1_COLOR_F color) {
     brush_->SetColor(color);
-    const float heights[5] = { 3.5f, 6.5f, 9.0f, 6.5f, 3.5f };
-    const float spacing = 2.4f;
-    const float startX = cx - 2.0f * spacing;
-    for (int i = 0; i < 5; ++i) {
-        float x = startX + i * spacing;
-        float hh = heights[i] * 0.5f;
-        d2dContext_->DrawLine(D2D1::Point2F(x, cy - hh), D2D1::Point2F(x, cy + hh), brush_.Get(), 1.35f);
+
+    // Helper: continuous Apple Music-style flowing sine wave (Lossless & Hi-Res Lossless)
+    auto drawAppleWave = [&]() {
+        ComPtr<ID2D1PathGeometry> geo;
+        ComPtr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geo)) &&
+            SUCCEEDED(geo->Open(&sink))) {
+            sink->BeginFigure(D2D1::Point2F(cx - 5.2f, cy + 0.6f), D2D1_FIGURE_BEGIN_HOLLOW);
+            sink->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(cx - 3.9f, cy - 4.8f),
+                D2D1::Point2F(cx - 2.3f, cy - 4.8f),
+                D2D1::Point2F(cx - 1.3f, cy + 0.2f)));
+            sink->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(cx - 0.3f, cy + 4.8f),
+                D2D1::Point2F(cx + 1.1f, cy + 4.8f),
+                D2D1::Point2F(cx + 2.1f, cy - 0.2f)));
+            sink->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(cx + 3.0f, cy - 4.0f),
+                D2D1::Point2F(cx + 4.2f, cy - 3.6f),
+                D2D1::Point2F(cx + 5.2f, cy + 0.8f)));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
+            d2dContext_->DrawGeometry(geo.Get(), brush_.Get(), 1.25f);
+        }
+        // Second subtle offset wave for ribbon feel
+        ComPtr<ID2D1PathGeometry> geo2;
+        ComPtr<ID2D1GeometrySink> sink2;
+        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geo2)) &&
+            SUCCEEDED(geo2->Open(&sink2))) {
+            sink2->BeginFigure(D2D1::Point2F(cx - 4.4f, cy + 1.8f), D2D1_FIGURE_BEGIN_HOLLOW);
+            sink2->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(cx - 3.1f, cy - 2.8f),
+                D2D1::Point2F(cx - 1.6f, cy - 2.6f),
+                D2D1::Point2F(cx - 0.5f, cy + 1.2f)));
+            sink2->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(cx + 0.5f, cy + 4.4f),
+                D2D1::Point2F(cx + 2.0f, cy + 4.2f),
+                D2D1::Point2F(cx + 3.1f, cy + 0.2f)));
+            sink2->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink2->Close();
+            d2dContext_->DrawGeometry(geo2.Get(), brush_.Get(), 1.0f);
+        }
+    };
+
+    // Helper: Apple Music-style opposing double-D emblem (Dolby & Dolby Atmos)
+    auto drawDoubleD = [&]() {
+        const float h = 4.2f;
+        const float gap = 0.65f;
+        // Left D (flat left, curved right)
+        ComPtr<ID2D1PathGeometry> leftD;
+        ComPtr<ID2D1GeometrySink> ls;
+        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&leftD)) &&
+            SUCCEEDED(leftD->Open(&ls))) {
+            ls->BeginFigure(D2D1::Point2F(cx - gap - 4.2f, cy - h), D2D1_FIGURE_BEGIN_FILLED);
+            ls->AddLine(D2D1::Point2F(cx - gap - 3.6f, cy - h));
+            ls->AddArc(D2D1::ArcSegment(
+                D2D1::Point2F(cx - gap - 3.6f, cy + h),
+                D2D1::SizeF(3.6f, h), 0.0f,
+                D2D1_SWEEP_DIRECTION_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+            ls->AddLine(D2D1::Point2F(cx - gap - 4.2f, cy + h));
+            ls->EndFigure(D2D1_FIGURE_END_CLOSED);
+            ls->Close();
+            d2dContext_->FillGeometry(leftD.Get(), brush_.Get());
+        }
+        // Right D (curved left, flat right)
+        ComPtr<ID2D1PathGeometry> rightD;
+        ComPtr<ID2D1GeometrySink> rs;
+        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&rightD)) &&
+            SUCCEEDED(rightD->Open(&rs))) {
+            rs->BeginFigure(D2D1::Point2F(cx + gap + 4.2f, cy - h), D2D1_FIGURE_BEGIN_FILLED);
+            rs->AddLine(D2D1::Point2F(cx + gap + 3.6f, cy - h));
+            rs->AddArc(D2D1::ArcSegment(
+                D2D1::Point2F(cx + gap + 3.6f, cy + h),
+                D2D1::SizeF(3.6f, h), 0.0f,
+                D2D1_SWEEP_DIRECTION_COUNTER_CLOCKWISE, D2D1_ARC_SIZE_SMALL));
+            rs->AddLine(D2D1::Point2F(cx + gap + 4.2f, cy + h));
+            rs->EndFigure(D2D1_FIGURE_END_CLOSED);
+            rs->Close();
+            d2dContext_->FillGeometry(rightD.Get(), brush_.Get());
+        }
+    };
+
+    if (badge == L"Lossless" || badge == L"Hi-Res Lossless") {
+        drawAppleWave();
+    } else if (badge == L"Dolby" || badge == L"Dolby Atmos") {
+        drawDoubleD();
+    } else if (badge == L"DTS") {
+        // 5.1 surround speaker dot ring around LFE center dot
+        const float r = 4.3f;
+        const float angles[5] = { -1.5708f, -2.7053f, -0.4363f, 2.5307f, 0.6109f };
+        for (float a : angles) {
+            d2dContext_->FillEllipse(D2D1::Ellipse(
+                D2D1::Point2F(cx + std::cos(a) * r, cy + std::sin(a) * r), 1.15f, 1.15f), brush_.Get());
+        }
+        d2dContext_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), 0.9f, 0.9f), brush_.Get());
+    } else if (badge == L"High Quality") {
+        // Beamed eighth note (two noteheads with two stems joined at top by a line)
+        const float x1 = cx - 3.0f, y1 = cy + 3.2f;
+        const float x2 = cx + 2.6f, y2 = cy + 2.4f;
+        d2dContext_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x1, y1), 1.9f, 1.45f), brush_.Get());
+        d2dContext_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x2, y2), 1.9f, 1.45f), brush_.Get());
+        d2dContext_->DrawLine(D2D1::Point2F(x1 + 1.5f, y1), D2D1::Point2F(x1 + 1.5f, cy - 4.0f), brush_.Get(), 1.3f);
+        d2dContext_->DrawLine(D2D1::Point2F(x2 + 1.5f, y2), D2D1::Point2F(x2 + 1.5f, cy - 4.8f), brush_.Get(), 1.3f);
+        d2dContext_->DrawLine(D2D1::Point2F(x1 + 1.3f, cy - 4.0f), D2D1::Point2F(x2 + 1.7f, cy - 4.8f), brush_.Get(), 1.9f);
+    } else {
+        // Standard: single flagged eighth note
+        const float x1 = cx - 1.2f, y1 = cy + 3.0f;
+        d2dContext_->FillEllipse(D2D1::Ellipse(D2D1::Point2F(x1, y1), 2.0f, 1.5f), brush_.Get());
+        d2dContext_->DrawLine(D2D1::Point2F(x1 + 1.6f, y1), D2D1::Point2F(x1 + 1.6f, cy - 4.4f), brush_.Get(), 1.35f);
+        ComPtr<ID2D1PathGeometry> flag;
+        ComPtr<ID2D1GeometrySink> fs;
+        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&flag)) &&
+            SUCCEEDED(flag->Open(&fs))) {
+            fs->BeginFigure(D2D1::Point2F(x1 + 1.6f, cy - 4.4f), D2D1_FIGURE_BEGIN_HOLLOW);
+            fs->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(x1 + 4.4f, cy - 3.6f),
+                D2D1::Point2F(x1 + 4.8f, cy - 1.4f),
+                D2D1::Point2F(x1 + 3.4f, cy + 0.2f)));
+            fs->EndFigure(D2D1_FIGURE_END_OPEN);
+            fs->Close();
+            d2dContext_->DrawGeometry(flag.Get(), brush_.Get(), 1.3f);
+        }
     }
 }
 
@@ -686,7 +801,7 @@ void Renderer::render(const UiModel& model) {
         brush_->SetColor(pillBg);
         d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(bRect, 6.0f, 6.0f), brush_.Get());
 
-        drawWaveformIcon(bRect.left + 13.0f, (bRect.top + bRect.bottom) * 0.5f, textSecondary);
+        drawQualityBadgeIcon(model.qualityBadge, bRect.left + 13.0f, (bRect.top + bRect.bottom) * 0.5f, textSecondary);
 
         brush_->SetColor(textSecondary);
         d2dContext_->DrawText(
