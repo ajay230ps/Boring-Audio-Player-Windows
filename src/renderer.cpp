@@ -413,7 +413,7 @@ double Renderer::popoverSpeedFromX(float dipX) const {
 void Renderer::drawQualityBadgeIcon(const std::wstring& badge, float cx, float cy, D2D1_COLOR_F color) {
     brush_->SetColor(color);
 
-    // Helper: 3 distinct, thin Apple Music-style waves with clear separation
+    // Helper: Apple Music-style 3-ribbon flowing wave (matched to approved mockup)
     auto drawAppleWave = [&]() {
         ComPtr<ID2D1StrokeStyle> roundStyle;
         D2D1_STROKE_STYLE_PROPERTIES props = D2D1::StrokeStyleProperties(
@@ -421,36 +421,39 @@ void Renderer::drawQualityBadgeIcon(const std::wstring& badge, float cx, float c
             D2D1_LINE_JOIN_ROUND);
         d2dFactory_->CreateStrokeStyle(&props, nullptr, 0, &roundStyle);
 
-        auto drawThinWave = [&](float xOff, float yScale, float strokeW) {
+        auto drawRibbon = [&](float xOff, float yTop, float yBot, float strokeW, float alphaMul) {
             ComPtr<ID2D1PathGeometry> geo;
             ComPtr<ID2D1GeometrySink> sink;
             if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geo)) &&
                 SUCCEEDED(geo->Open(&sink))) {
-                sink->BeginFigure(D2D1::Point2F(cx - 4.4f + xOff, cy + 0.6f * yScale), D2D1_FIGURE_BEGIN_HOLLOW);
+                sink->BeginFigure(D2D1::Point2F(cx - 5.2f + xOff, cy + 0.2f), D2D1_FIGURE_BEGIN_HOLLOW);
                 sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(cx - 3.6f + xOff, cy - 4.6f * yScale),
-                    D2D1::Point2F(cx - 2.2f + xOff, cy - 4.6f * yScale),
-                    D2D1::Point2F(cx - 1.4f + xOff, cy + 0.0f)));
+                    D2D1::Point2F(cx - 4.5f + xOff, cy - yTop),
+                    D2D1::Point2F(cx - 2.6f + xOff, cy - yTop),
+                    D2D1::Point2F(cx - 1.5f + xOff, cy + 0.0f)));
                 sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(cx - 0.6f + xOff, cy + 4.6f * yScale),
-                    D2D1::Point2F(cx + 0.8f + xOff, cy + 4.6f * yScale),
-                    D2D1::Point2F(cx + 1.6f + xOff, cy + 0.0f)));
+                    D2D1::Point2F(cx - 0.4f + xOff, cy + yBot),
+                    D2D1::Point2F(cx + 1.5f + xOff, cy + yBot),
+                    D2D1::Point2F(cx + 2.4f + xOff, cy - 0.2f)));
                 sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(cx + 2.4f + xOff, cy - 4.0f * yScale),
-                    D2D1::Point2F(cx + 3.6f + xOff, cy - 4.0f * yScale),
-                    D2D1::Point2F(cx + 4.4f + xOff, cy + 0.6f * yScale)));
+                    D2D1::Point2F(cx + 3.2f + xOff, cy - (yTop * 0.80f)),
+                    D2D1::Point2F(cx + 4.4f + xOff, cy - (yTop * 0.72f)),
+                    D2D1::Point2F(cx + 5.1f + xOff, cy + 0.9f)));
                 sink->EndFigure(D2D1_FIGURE_END_OPEN);
                 sink->Close();
 
-                brush_->SetColor(color);
+                D2D1_COLOR_F c = color;
+                c.a *= alphaMul;
+                brush_->SetColor(c);
                 d2dContext_->DrawGeometry(geo.Get(), brush_.Get(), strokeW, roundStyle.Get());
             }
         };
 
-        // 3 clearly separated thin waves (1.9px spacing vs 0.85px stroke)
-        drawThinWave(-1.9f, 0.82f, 0.85f);
-        drawThinWave( 0.0f, 1.00f, 0.90f);
-        drawThinWave( 1.9f, 0.82f, 0.85f);
+        // 3 distinct, slightly phase-shifted rounded waves matching the Apple Music Lossless ribbon
+        drawRibbon(-1.6f, 4.6f, 4.6f, 0.90f, 0.82f);
+        drawRibbon( 0.0f, 5.2f, 5.2f, 1.05f, 1.00f);
+        drawRibbon( 1.6f, 4.2f, 4.4f, 0.85f, 0.75f);
+        brush_->SetColor(color);
     };
 
     // Helper: Apple Music-style opposing double-D emblem (Dolby & Dolby Atmos)
