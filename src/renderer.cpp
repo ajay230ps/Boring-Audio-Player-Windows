@@ -413,7 +413,7 @@ double Renderer::popoverSpeedFromX(float dipX) const {
 void Renderer::drawQualityBadgeIcon(const std::wstring& badge, float cx, float cy, D2D1_COLOR_F color) {
     brush_->SetColor(color);
 
-    // Helper: Pixel-optimized 2-ribbon Lossless wave (9px stroke / 10px gap @ 8x -> 1.125f stroke, 1.25f gap)
+    // Helper: Single Continuous 3-Crest Wave Ribbon (Ultra-Crisp) for Lossless & Hi-Res Lossless
     auto drawAppleWave = [&]() {
         ComPtr<ID2D1StrokeStyle> roundStyle;
         D2D1_STROKE_STYLE_PROPERTIES props = D2D1::StrokeStyleProperties(
@@ -421,41 +421,38 @@ void Renderer::drawQualityBadgeIcon(const std::wstring& badge, float cx, float c
             D2D1_LINE_JOIN_ROUND);
         d2dFactory_->CreateStrokeStyle(&props, nullptr, 0, &roundStyle);
 
-        constexpr float kStrokeW = 1.125f; // 9px / 8
-        constexpr float kHalfCenterSep = (1.125f + 1.25f) * 0.5f; // 1.1875f center-to-center = 10px clear gap / 8
+        ComPtr<ID2D1PathGeometry> geo;
+        ComPtr<ID2D1GeometrySink> sink;
+        if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geo)) &&
+            SUCCEEDED(geo->Open(&sink))) {
+            // Unbroken single-path flowing wave with 3 clear crests (zero overlap)
+            sink->BeginFigure(D2D1::Point2F(cx - 5.6f, cy + 0.4f), D2D1_FIGURE_BEGIN_HOLLOW);
+            // Crest 1 (Up - medium)
+            sink->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(cx - 4.9f, cy - 3.8f),
+                D2D1::Point2F(cx - 3.6f, cy - 3.8f),
+                D2D1::Point2F(cx - 2.9f, cy + 0.2f)));
+            // Trough 1 (Down - deep)
+            sink->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(cx - 2.2f, cy + 4.4f),
+                D2D1::Point2F(cx - 0.8f, cy + 4.4f),
+                D2D1::Point2F(cx - 0.1f, cy + 0.0f)));
+            // Crest 2 (Up - tall center peak)
+            sink->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(cx + 0.6f, cy - 5.0f),
+                D2D1::Point2F(cx + 2.0f, cy - 5.0f),
+                D2D1::Point2F(cx + 2.7f, cy + 0.2f)));
+            // Trough 2 / Crest 3 finish
+            sink->AddBezier(D2D1::BezierSegment(
+                D2D1::Point2F(cx + 3.3f, cy + 4.0f),
+                D2D1::Point2F(cx + 4.6f, cy + 4.0f),
+                D2D1::Point2F(cx + 5.6f, cy - 0.4f)));
+            sink->EndFigure(D2D1_FIGURE_END_OPEN);
+            sink->Close();
 
-        auto drawRibbon = [&](float xOff, float yTop, float yBot, float alphaMul) {
-            ComPtr<ID2D1PathGeometry> geo;
-            ComPtr<ID2D1GeometrySink> sink;
-            if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geo)) &&
-                SUCCEEDED(geo->Open(&sink))) {
-                sink->BeginFigure(D2D1::Point2F(cx - 4.6f + xOff, cy + 0.2f), D2D1_FIGURE_BEGIN_HOLLOW);
-                sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(cx - 4.0f + xOff, cy - yTop),
-                    D2D1::Point2F(cx - 2.3f + xOff, cy - yTop),
-                    D2D1::Point2F(cx - 1.3f + xOff, cy + 0.0f)));
-                sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(cx - 0.3f + xOff, cy + yBot),
-                    D2D1::Point2F(cx + 1.4f + xOff, cy + yBot),
-                    D2D1::Point2F(cx + 2.3f + xOff, cy - 0.2f)));
-                sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(cx + 3.0f + xOff, cy - (yTop * 0.80f)),
-                    D2D1::Point2F(cx + 4.1f + xOff, cy - (yTop * 0.72f)),
-                    D2D1::Point2F(cx + 4.7f + xOff, cy + 0.8f)));
-                sink->EndFigure(D2D1_FIGURE_END_OPEN);
-                sink->Close();
-
-                D2D1_COLOR_F c = color;
-                c.a *= alphaMul;
-                brush_->SetColor(c);
-                d2dContext_->DrawGeometry(geo.Get(), brush_.Get(), kStrokeW, roundStyle.Get());
-            }
-        };
-
-        // 2 crisp, clearly separated rounded ribbons (10px clear gap ratio at 12x12 DIP)
-        drawRibbon(-kHalfCenterSep, 4.9f, 4.9f, 0.88f);
-        drawRibbon( kHalfCenterSep, 5.1f, 5.1f, 1.00f);
-        brush_->SetColor(color);
+            brush_->SetColor(color);
+            d2dContext_->DrawGeometry(geo.Get(), brush_.Get(), 1.25f, roundStyle.Get());
+        }
     };
 
     // Helper: Apple Music-style opposing double-D emblem (Dolby & Dolby Atmos)
