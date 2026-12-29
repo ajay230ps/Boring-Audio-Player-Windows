@@ -413,38 +413,44 @@ double Renderer::popoverSpeedFromX(float dipX) const {
 void Renderer::drawQualityBadgeIcon(const std::wstring& badge, float cx, float cy, D2D1_COLOR_F color) {
     brush_->SetColor(color);
 
-    // Helper: tighter, overlapping 3-crest Apple Music-style ribbon wave (Lossless & Hi-Res Lossless)
+    // Helper: 3 distinct, thin Apple Music-style waves with clear separation
     auto drawAppleWave = [&]() {
-        auto strokeWave = [&](float xOff, float yScale, float strokeW, float alphaMul) {
+        ComPtr<ID2D1StrokeStyle> roundStyle;
+        D2D1_STROKE_STYLE_PROPERTIES props = D2D1::StrokeStyleProperties(
+            D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND, D2D1_CAP_STYLE_ROUND,
+            D2D1_LINE_JOIN_ROUND);
+        d2dFactory_->CreateStrokeStyle(&props, nullptr, 0, &roundStyle);
+
+        auto drawThinWave = [&](float xOff, float yScale, float strokeW) {
             ComPtr<ID2D1PathGeometry> geo;
             ComPtr<ID2D1GeometrySink> sink;
             if (SUCCEEDED(d2dFactory_->CreatePathGeometry(&geo)) &&
                 SUCCEEDED(geo->Open(&sink))) {
-                sink->BeginFigure(D2D1::Point2F(cx - 5.4f + xOff, cy + 0.8f * yScale), D2D1_FIGURE_BEGIN_HOLLOW);
+                sink->BeginFigure(D2D1::Point2F(cx - 4.4f + xOff, cy + 0.6f * yScale), D2D1_FIGURE_BEGIN_HOLLOW);
                 sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(cx - 4.3f + xOff, cy - 5.2f * yScale),
-                    D2D1::Point2F(cx - 2.9f + xOff, cy - 5.2f * yScale),
-                    D2D1::Point2F(cx - 1.9f + xOff, cy + 0.0f)));
+                    D2D1::Point2F(cx - 3.6f + xOff, cy - 4.6f * yScale),
+                    D2D1::Point2F(cx - 2.2f + xOff, cy - 4.6f * yScale),
+                    D2D1::Point2F(cx - 1.4f + xOff, cy + 0.0f)));
                 sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(cx - 0.9f + xOff, cy + 5.2f * yScale),
-                    D2D1::Point2F(cx + 0.5f + xOff, cy + 5.2f * yScale),
-                    D2D1::Point2F(cx + 1.5f + xOff, cy + 0.0f)));
+                    D2D1::Point2F(cx - 0.6f + xOff, cy + 4.6f * yScale),
+                    D2D1::Point2F(cx + 0.8f + xOff, cy + 4.6f * yScale),
+                    D2D1::Point2F(cx + 1.6f + xOff, cy + 0.0f)));
                 sink->AddBezier(D2D1::BezierSegment(
-                    D2D1::Point2F(cx + 2.5f + xOff, cy - 4.4f * yScale),
-                    D2D1::Point2F(cx + 3.8f + xOff, cy - 4.4f * yScale),
-                    D2D1::Point2F(cx + 4.8f + xOff, cy + 0.8f * yScale)));
+                    D2D1::Point2F(cx + 2.4f + xOff, cy - 4.0f * yScale),
+                    D2D1::Point2F(cx + 3.6f + xOff, cy - 4.0f * yScale),
+                    D2D1::Point2F(cx + 4.4f + xOff, cy + 0.6f * yScale)));
                 sink->EndFigure(D2D1_FIGURE_END_OPEN);
                 sink->Close();
-                D2D1_COLOR_F c = color;
-                c.a *= alphaMul;
-                brush_->SetColor(c);
-                d2dContext_->DrawGeometry(geo.Get(), brush_.Get(), strokeW);
+
+                brush_->SetColor(color);
+                d2dContext_->DrawGeometry(geo.Get(), brush_.Get(), strokeW, roundStyle.Get());
             }
         };
-        strokeWave(-0.55f, 0.92f, 1.05f, 0.72f);
-        strokeWave(0.15f,  1.00f, 1.25f, 1.00f);
-        strokeWave(0.85f,  0.76f, 0.95f, 0.58f);
-        brush_->SetColor(color);
+
+        // 3 clearly separated thin waves (1.9px spacing vs 0.85px stroke)
+        drawThinWave(-1.9f, 0.82f, 0.85f);
+        drawThinWave( 0.0f, 1.00f, 0.90f);
+        drawThinWave( 1.9f, 0.82f, 0.85f);
     };
 
     // Helper: Apple Music-style opposing double-D emblem (Dolby & Dolby Atmos)
@@ -830,20 +836,20 @@ void Renderer::render(const UiModel& model) {
             }
         }
 
-        const float iconSlotW = 16.0f;
-        const float bPillW = std::clamp(iconSlotW + bTextW + 16.0f, 64.0f, 160.0f);
+        const float iconSlotW = 18.0f;
+        const float bPillW = std::clamp(iconSlotW + bTextW + 18.0f, 68.0f, 168.0f);
         const float bLeft = (kCardWidth - bPillW) * 0.5f;
         const D2D1_RECT_F bRect = D2D1::RectF(bLeft, 125.0f, bLeft + bPillW, 144.0f);
 
         brush_->SetColor(pillBg);
         d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(bRect, 6.0f, 6.0f), brush_.Get());
 
-        drawQualityBadgeIcon(model.qualityBadge, bRect.left + 13.0f, (bRect.top + bRect.bottom) * 0.5f, textSecondary);
+        drawQualityBadgeIcon(model.qualityBadge, bRect.left + 14.0f, (bRect.top + bRect.bottom) * 0.5f, textSecondary);
 
         brush_->SetColor(textSecondary);
         d2dContext_->DrawText(
             model.qualityBadge.c_str(), static_cast<UINT32>(model.qualityBadge.size()),
-            badgeFmt_.Get(), D2D1::RectF(bRect.left + 23.0f, bRect.top, bRect.right - 6.0f, bRect.bottom), brush_.Get());
+            badgeFmt_.Get(), D2D1::RectF(bRect.left + 25.0f, bRect.top, bRect.right - 6.0f, bRect.bottom), brush_.Get());
     }
 
     // 4. Full-Width Clean Seekbar + Stacked Start / End Timestamps

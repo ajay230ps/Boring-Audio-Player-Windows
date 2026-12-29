@@ -59,6 +59,15 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: Download IBM Plex Sans Condensed fonts
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "assets/fonts" | Out-Null
+          $base = "https://raw.githubusercontent.com/google/fonts/main/ofl/ibmplexsanscondensed"
+          Invoke-WebRequest -Uri "$base/IBMPlexSansCondensed-Regular.ttf"  -OutFile "assets/fonts/IBMPlexSansCondensed-Regular.ttf"
+          Invoke-WebRequest -Uri "$base/IBMPlexSansCondensed-Medium.ttf"   -OutFile "assets/fonts/IBMPlexSansCondensed-Medium.ttf"
+          Invoke-WebRequest -Uri "$base/IBMPlexSansCondensed-SemiBold.ttf" -OutFile "assets/fonts/IBMPlexSansCondensed-SemiBold.ttf"
+
       - name: Configure CMake (MSVC x64)
         shell: pwsh
         run: |
