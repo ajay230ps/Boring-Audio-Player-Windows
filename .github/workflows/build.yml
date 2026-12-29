@@ -77,6 +77,9 @@ jobs:
 
           Copy-Item "build/Release/BoringAudioPlayer.exe" "$stage/"
           Copy-Item "$env:MPV_DLL_PATH" "$stage/libmpv-2.dll"
+          if (Test-Path "assets/fonts") {
+            Copy-Item "assets/fonts" "$stage/fonts" -Recurse -Force
+          }
           Copy-Item "scripts/Register_OpenWith.bat" "$stage/"
           Copy-Item "scripts/Unregister_OpenWith.bat" "$stage/"
           Copy-Item "LICENSE" "$stage/LICENSE.txt"

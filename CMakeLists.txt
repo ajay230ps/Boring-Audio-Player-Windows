@@ -102,3 +102,13 @@ target_link_libraries(BoringAudioPlayer PRIVATE
     windowsapp
     runtimeobject
 )
+
+# Copy bundled fonts (if present) next to the executable for zero-install portability
+if(EXISTS "${CMAKE_SOURCE_DIR}/assets/fonts")
+    add_custom_command(TARGET BoringAudioPlayer POST_BUILD
+        COMMAND ${CMAKE_COMMAND} -E copy_directory
+            "${CMAKE_SOURCE_DIR}/assets/fonts"
+            "$<TARGET_FILE_DIR:BoringAudioPlayer>/fonts"
+        COMMENT "Copying bundled fonts to output directory"
+    )
+endif()

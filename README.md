@@ -47,6 +47,10 @@ To cleanly remove it from **Open with** and the Start Menu, run **`Unregister_Op
 | `Esc` / `Alt+F4` | Close popover / Close player immediately |
 | Drag & Drop | Drop any audio file onto the card to play it |
 
+## Bundled Fonts (Optional)
+
+The player automatically loads any `.ttf` or `.otf` font placed in `assets/fonts/` (copied to `fonts/` next to `BoringAudioPlayer.exe` during build) using `FR_PRIVATE` — no system install required. Drop **IBM Plex Sans Condensed** (`IBMPlexSansCondensed-Regular.ttf`, `IBMPlexSansCondensed-Medium.ttf`, `IBMPlexSansCondensed-SemiBold.ttf`) into `assets/fonts/` before building to bundle it portably; otherwise it falls back to `IBM Plex Mono` → `Consolas`.
+
 ## Credits
 
 - **Inspiration:** [Boring Popup Player](https://github.com/ajay230ps/Boring-Popup-Player) (Android) and the visual style of Windows Media Player & Auxio (by [OxygenCobalt](https://github.com/OxygenCobalt/Auxio)).

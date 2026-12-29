@@ -198,7 +198,38 @@ std::wstring Renderer::resolveSystemFont(const std::vector<const wchar_t*>& cand
     return fallback;
 }
 
+namespace {
+void loadBundledFontsFromExeDir() {
+    wchar_t exePath[MAX_PATH]{};
+    DWORD len = GetModuleFileNameW(nullptr, exePath, MAX_PATH);
+    if (len == 0 || len >= MAX_PATH) return;
+    std::wstring dir(exePath, len);
+    size_t slash = dir.find_last_of(L"\\/");
+    if (slash == std::wstring::npos) return;
+    dir.resize(slash + 1);
+    std::wstring fontsDir = dir + L"fonts\\";
+    WIN32_FIND_DATAW fd{};
+    HANDLE hFind = FindFirstFileW((fontsDir + L"*.ttf").c_str(), &fd);
+    if (hFind != INVALID_HANDLE_VALUE) {
+        do {
+            std::wstring full = fontsDir + fd.cFileName;
+            AddFontResourceExW(full.c_str(), FR_PRIVATE, nullptr);
+        } while (FindNextFileW(hFind, &fd));
+        FindClose(hFind);
+    }
+    HANDLE hFindOtf = FindFirstFileW((fontsDir + L"*.otf").c_str(), &fd);
+    if (hFindOtf != INVALID_HANDLE_VALUE) {
+        do {
+            std::wstring full = fontsDir + fd.cFileName;
+            AddFontResourceExW(full.c_str(), FR_PRIVATE, nullptr);
+        } while (FindNextFileW(hFindOtf, &fd));
+        FindClose(hFindOtf);
+    }
+}
+} // namespace
+
 void Renderer::createTextFormats() {
+    loadBundledFontsFromExeDir();
     std::wstring uiFont = resolveSystemFont(
         { L"Segoe UI Variable Text", L"Segoe UI Variable Display", L"Segoe UI" },
         L"Segoe UI");
@@ -647,7 +678,7 @@ void Renderer::render(const UiModel& model) {
         if (dwriteFactory_ && SUCCEEDED(dwriteFactory_->CreateRenderingParams(&baseParams)) && baseParams) {
             if (SUCCEEDED(dwriteFactory_->CreateCustomRenderingParams(
                     baseParams->GetGamma(),
-                    baseParams->GetEnhancedContrast(),
+                    1.0f, // Enhanced contrast for sharper grayscale AA over Acrylic
                     baseParams->GetClearTypeLevel(),
                     baseParams->GetPixelGeometry(),
                     DWRITE_RENDERING_MODE_NATURAL_SYMMETRIC,
