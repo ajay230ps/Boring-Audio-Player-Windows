@@ -43,6 +43,8 @@ private:
     void openTrack(const std::wstring& filePath);
     void handleIncomingFile(const std::wstring& filePath);
     void startQueueTrack(size_t index);
+    bool isPlaylistFile(const std::wstring& filePath) const;
+    std::vector<std::wstring> parsePlaylist(const std::wstring& playlistPath) const;
     void refreshMetadataDisplay();
     void syncUiAndRedraw();
     void handleMpvEvents();

@@ -22,7 +22,8 @@ static const std::vector<const wchar_t*> kAudioExtensions = {
     L".flac", L".alac", L".m4a",  L".mp3",  L".opus", L".ogg",  L".oga",
     L".wav",  L".wma",  L".aac",  L".mka",  L".ac3",  L".eac3", L".dts",
     L".ape",  L".wv",   L".aiff", L".aif",  L".mp2",  L".mpc",  L".tta",
-    L".dsf",  L".dff",  L".webm", L".caf",  L".amr",  L".spx",  L".m4b"
+    L".dsf",  L".dff",  L".webm", L".caf",  L".amr",  L".spx",  L".m4b",
+    L".m3u",  L".m3u8"
 };
 
 static bool setRegString(HKEY root, const std::wstring& subKey, const wchar_t* valueName, const std::wstring& data) {

@@ -1,5 +1,10 @@
 #include "window.h"
 
+#include <algorithm>
+#include <cwctype>
+#include <filesystem>
+#include <fstream>
+
 #include <commdlg.h>
 #include <dwmapi.h>
 #include <shellapi.h>
@@ -349,9 +354,91 @@ void PopupWindow::refreshMetadataDisplay() {
         bitrate);
 }
 
+bool PopupWindow::isPlaylistFile(const std::wstring& filePath) const {
+    std::wstring ext = std::filesystem::path(filePath).extension().wstring();
+    std::transform(ext.begin(), ext.end(), ext.begin(), [](wchar_t ch) {
+        return static_cast<wchar_t>(std::towlower(ch));
+    });
+    return ext == L".m3u" || ext == L".m3u8";
+}
+
+std::vector<std::wstring> PopupWindow::parsePlaylist(const std::wstring& playlistPath) const {
+    std::vector<std::wstring> entries;
+    std::ifstream in(std::filesystem::path(playlistPath), std::ios::binary);
+    if (!in.is_open()) {
+        return entries;
+    }
+
+    std::string raw((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    // Strip UTF-8 BOM if present
+    if (raw.size() >= 3 &&
+        static_cast<unsigned char>(raw[0]) == 0xEF &&
+        static_cast<unsigned char>(raw[1]) == 0xBB &&
+        static_cast<unsigned char>(raw[2]) == 0xBF) {
+        raw.erase(0, 3);
+    }
+
+    const std::filesystem::path baseDir = std::filesystem::path(playlistPath).parent_path();
+    const bool isM3u8 = std::filesystem::path(playlistPath).extension().wstring() == L".m3u8" ||
+                        std::filesystem::path(playlistPath).extension().wstring() == L".M3U8";
+
+    auto decodeLine = [&](const std::string& line) -> std::wstring {
+        if (line.empty()) return {};
+        UINT cp = isM3u8 ? CP_UTF8 : CP_UTF8;
+        int len = MultiByteToWideChar(cp, MB_ERR_INVALID_CHARS, line.data(), static_cast<int>(line.size()), nullptr, 0);
+        if (len <= 0) {
+            cp = CP_ACP;
+            len = MultiByteToWideChar(cp, 0, line.data(), static_cast<int>(line.size()), nullptr, 0);
+        }
+        if (len <= 0) return {};
+        std::wstring out(len, L'\0');
+        MultiByteToWideChar(cp, 0, line.data(), static_cast<int>(line.size()), out.data(), len);
+        return out;
+    };
+
+    size_t pos = 0;
+    while (pos <= raw.size()) {
+        size_t nl = raw.find('\n', pos);
+        std::string line = (nl == std::string::npos) ? raw.substr(pos) : raw.substr(pos, nl - pos);
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        // Trim leading/trailing whitespace
+        size_t start = line.find_first_not_of(" \t");
+        if (start != std::string::npos) {
+            size_t end = line.find_last_not_of(" \t");
+            line = line.substr(start, end - start + 1);
+            if (!line.empty() && line[0] != '#') {
+                std::wstring wline = decodeLine(line);
+                if (!wline.empty()) {
+                    std::filesystem::path p(wline);
+                    if (p.is_relative()) {
+                        p = baseDir / p;
+                    }
+                    std::error_code ec;
+                    if (std::filesystem::exists(p, ec) && !std::filesystem::is_directory(p, ec)) {
+                        entries.push_back(std::filesystem::weakly_canonical(p, ec).wstring());
+                    }
+                }
+            }
+        }
+        if (nl == std::string::npos) break;
+        pos = nl + 1;
+    }
+    return entries;
+}
+
 void PopupWindow::openTrack(const std::wstring& filePath) {
     queue_.clear();
-    queue_.push_back(filePath);
+    if (isPlaylistFile(filePath)) {
+        queue_ = parsePlaylist(filePath);
+    } else {
+        queue_.push_back(filePath);
+    }
+    if (queue_.empty()) {
+        MessageBoxW(hwnd_, L"No playable tracks were found in this playlist.", L"Boring Audio Player", MB_ICONINFORMATION);
+        return;
+    }
     lastEnqueueTick_ = GetTickCount64();
     startQueueTrack(0);
 }
@@ -360,7 +447,12 @@ void PopupWindow::handleIncomingFile(const std::wstring& filePath) {
     constexpr ULONGLONG kBurstWindowMs = 800;
     const ULONGLONG now = GetTickCount64();
     if (!queue_.empty() && (now - lastEnqueueTick_ <= kBurstWindowMs)) {
-        queue_.push_back(filePath);
+        if (isPlaylistFile(filePath)) {
+            auto pl = parsePlaylist(filePath);
+            queue_.insert(queue_.end(), pl.begin(), pl.end());
+        } else {
+            queue_.push_back(filePath);
+        }
         lastEnqueueTick_ = now;
         ui_.queueIndex = queueIndex_;
         ui_.queueTotal = queue_.size();
@@ -735,7 +827,12 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
                 if (len > 0) {
                     std::wstring path(len, L'\0');
                     DragQueryFileW(drop, i, path.data(), len + 1);
-                    queue_.push_back(path);
+                    if (isPlaylistFile(path)) {
+                        auto pl = parsePlaylist(path);
+                        queue_.insert(queue_.end(), pl.begin(), pl.end());
+                    } else {
+                        queue_.push_back(path);
+                    }
                 }
             }
             if (!queue_.empty()) {
@@ -976,6 +1073,16 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
             audio_.toggleMute();
             showPopover(PopoverKind::Volume, true);
             syncUiAndRedraw();
+            return 0;
+        case 'N':
+            if (queueIndex_ + 1 < queue_.size()) {
+                startQueueTrack(queueIndex_ + 1);
+            }
+            return 0;
+        case 'P':
+            if (queueIndex_ > 0) {
+                startQueueTrack(queueIndex_ - 1);
+            }
             return 0;
         case 'O':
             if (GetKeyState(VK_CONTROL) & 0x8000) {
