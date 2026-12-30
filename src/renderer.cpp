@@ -793,13 +793,39 @@ void Renderer::render(const UiModel& model) {
             subFmt_.Get(), D2D1::RectF(114.0f, 46.0f, 368.0f, 64.0f), brush_.Get());
     }
     if (techFmt_ && !model.techInfoLine.empty()) {
+        const bool showQueue = (model.queueTotal > 1);
+        std::wstring qText;
+        float qPillW = 0.0f;
+        constexpr float kQueueGap = 6.0f;
+
+        if (showQueue) {
+            qText = std::to_wstring(model.queueIndex + 1) + L"/" + std::to_wstring(model.queueTotal);
+            ComPtr<IDWriteTextLayout> qLayout;
+            float qTextW = 22.0f;
+            if (SUCCEEDED(dwriteFactory_->CreateTextLayout(
+                    qText.c_str(),
+                    static_cast<UINT32>(qText.size()),
+                    techFmt_.Get(),
+                    80.0f,
+                    21.0f,
+                    &qLayout)) && qLayout) {
+                DWRITE_TEXT_METRICS qm{};
+                if (SUCCEEDED(qLayout->GetMetrics(&qm))) {
+                    qTextW = qm.widthIncludingTrailingWhitespace;
+                }
+            }
+            qPillW = std::clamp(qTextW + 12.0f, 28.0f, 64.0f);
+        }
+
+        const float maxTechW = showQueue ? (254.0f - qPillW - kQueueGap) : 254.0f;
+
         ComPtr<IDWriteTextLayout> layout;
         float textWidth = 140.0f;
         if (SUCCEEDED(dwriteFactory_->CreateTextLayout(
                 model.techInfoLine.c_str(),
                 static_cast<UINT32>(model.techInfoLine.size()),
                 techFmt_.Get(),
-                246.0f,
+                maxTechW - 12.0f,
                 21.0f,
                 &layout)) && layout) {
             DWRITE_TEXT_METRICS metrics{};
@@ -808,7 +834,7 @@ void Renderer::render(const UiModel& model) {
             }
         }
 
-        float pillW = std::clamp(textWidth + 16.0f, 52.0f, 254.0f);
+        float pillW = std::clamp(textWidth + 16.0f, 52.0f, maxTechW);
         D2D1_RECT_F pillR = D2D1::RectF(114.0f, 71.0f, 114.0f + pillW, 92.0f);
         lastTechPillRect_ = pillR;
 
@@ -819,6 +845,23 @@ void Renderer::render(const UiModel& model) {
         d2dContext_->DrawText(
             model.techInfoLine.c_str(), static_cast<UINT32>(model.techInfoLine.size()),
             techFmt_.Get(), D2D1::RectF(pillR.left + 6.0f, pillR.top, pillR.right - 6.0f, pillR.bottom), brush_.Get());
+
+        if (showQueue) {
+            const D2D1_RECT_F qRect = D2D1::RectF(pillR.right + kQueueGap, 71.0f, pillR.right + kQueueGap + qPillW, 92.0f);
+            const D2D1_COLOR_F qBg = model.darkMode
+                ? D2D1::ColorF(0x1A / 255.0f, 0x73 / 255.0f, 0xE8 / 255.0f, 0.22f)
+                : D2D1::ColorF(0x1A / 255.0f, 0x73 / 255.0f, 0xE8 / 255.0f, 0.14f);
+            const D2D1_COLOR_F qFg = model.darkMode
+                ? D2D1::ColorF(0x82 / 255.0f, 0xB9 / 255.0f, 0xFF / 255.0f, 1.0f)
+                : D2D1::ColorF(0x1A / 255.0f, 0x73 / 255.0f, 0xE8 / 255.0f, 1.0f);
+
+            brush_->SetColor(qBg);
+            d2dContext_->FillRoundedRectangle(D2D1::RoundedRect(qRect, 6.0f, 6.0f), brush_.Get());
+            brush_->SetColor(qFg);
+            d2dContext_->DrawText(
+                qText.c_str(), static_cast<UINT32>(qText.size()),
+                techFmt_.Get(), D2D1::RectF(qRect.left + 6.0f, qRect.top, qRect.right - 6.0f, qRect.bottom), brush_.Get());
+        }
     }
 
     // Centered quality badge (Segoe UI Variable + waveform icon) between seekbar and Play/Pause

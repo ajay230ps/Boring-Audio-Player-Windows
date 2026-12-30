@@ -350,6 +350,34 @@ void PopupWindow::refreshMetadataDisplay() {
 }
 
 void PopupWindow::openTrack(const std::wstring& filePath) {
+    queue_.clear();
+    queue_.push_back(filePath);
+    lastEnqueueTick_ = GetTickCount64();
+    startQueueTrack(0);
+}
+
+void PopupWindow::handleIncomingFile(const std::wstring& filePath) {
+    constexpr ULONGLONG kBurstWindowMs = 800;
+    const ULONGLONG now = GetTickCount64();
+    if (!queue_.empty() && (now - lastEnqueueTick_ <= kBurstWindowMs)) {
+        queue_.push_back(filePath);
+        lastEnqueueTick_ = now;
+        ui_.queueIndex = queueIndex_;
+        ui_.queueTotal = queue_.size();
+        renderer_.render(ui_);
+    } else {
+        openTrack(filePath);
+    }
+}
+
+void PopupWindow::startQueueTrack(size_t index) {
+    if (index >= queue_.size()) {
+        DestroyWindow(hwnd_);
+        return;
+    }
+    queueIndex_ = index;
+    const std::wstring& filePath = queue_[queueIndex_];
+
     hidePopover();
     metadata_ = metadata::extractFromFile(filePath);
 
@@ -357,6 +385,8 @@ void PopupWindow::openTrack(const std::wstring& filePath) {
     ui_.duration = metadata_.durationSeconds;
     ui_.paused = false;
     ui_.speed = 1.0;
+    ui_.queueIndex = queueIndex_;
+    ui_.queueTotal = queue_.size();
 
     if (!metadata_.coverArt.empty()) {
         renderer_.setAlbumArt(metadata_.coverArt);
@@ -421,7 +451,11 @@ void PopupWindow::handleMpvEvents() {
             renderer_.render(ui_);
         },
         [this]() {
-            DestroyWindow(hwnd_);
+            if (queueIndex_ + 1 < queue_.size()) {
+                startQueueTrack(queueIndex_ + 1);
+            } else {
+                DestroyWindow(hwnd_);
+            }
         },
         [this](const std::wstring& err) {
             MessageBoxW(hwnd_, err.c_str(), L"Boring Audio Player", MB_ICONERROR);
@@ -684,7 +718,7 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
                     ShowWindow(hwnd_, SW_RESTORE);
                 }
                 SetForegroundWindow(hwnd_);
-                openTrack(newPath);
+                handleIncomingFile(newPath);
             }
             return TRUE;
         }
@@ -693,11 +727,21 @@ LRESULT PopupWindow::handleMessage(UINT msg, WPARAM wParam, LPARAM lParam) {
 
     case WM_DROPFILES: {
         HDROP drop = reinterpret_cast<HDROP>(wParam);
-        UINT len = DragQueryFileW(drop, 0, nullptr, 0);
-        if (len > 0) {
-            std::wstring path(len, L'\0');
-            DragQueryFileW(drop, 0, path.data(), len + 1);
-            openTrack(path);
+        UINT count = DragQueryFileW(drop, 0xFFFFFFFF, nullptr, 0);
+        if (count > 0) {
+            queue_.clear();
+            for (UINT i = 0; i < count; ++i) {
+                UINT len = DragQueryFileW(drop, i, nullptr, 0);
+                if (len > 0) {
+                    std::wstring path(len, L'\0');
+                    DragQueryFileW(drop, i, path.data(), len + 1);
+                    queue_.push_back(path);
+                }
+            }
+            if (!queue_.empty()) {
+                lastEnqueueTick_ = GetTickCount64();
+                startQueueTrack(0);
+            }
         }
         DragFinish(drop);
         return 0;

@@ -39,6 +39,8 @@ struct UiModel {
     std::wstring qualityBadge; // "Lossless", "Hi-Res Lossless", "Dolby", "High Quality", "Standard"
     std::wstring techInfoLine; // "FLAC · 24-bit · 48 kHz · 1411 kbps"
     bool showTechDetails = false;
+    size_t queueIndex = 0;     // 0-based active track index
+    size_t queueTotal = 0;     // total tracks in queue (badge shown when > 1)
     double position = 0.0;
     double duration = 0.0;
     double volume = 100.0;

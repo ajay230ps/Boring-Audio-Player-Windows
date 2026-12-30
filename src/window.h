@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include <string>
+#include <vector>
 
 #include "audio_engine.h"
 #include "metadata.h"
@@ -40,6 +41,8 @@ private:
     void updateThemeFromRegistry();
     void showContextMenu(int screenX, int screenY);
     void openTrack(const std::wstring& filePath);
+    void handleIncomingFile(const std::wstring& filePath);
+    void startQueueTrack(size_t index);
     void refreshMetadataDisplay();
     void syncUiAndRedraw();
     void handleMpvEvents();
@@ -67,5 +70,8 @@ private:
     Renderer renderer_;
     SmtcController smtc_;
     TrackMetadata metadata_;
+    std::vector<std::wstring> queue_;
+    size_t queueIndex_ = 0;
+    ULONGLONG lastEnqueueTick_ = 0;
     UiModel ui_{};
 };
