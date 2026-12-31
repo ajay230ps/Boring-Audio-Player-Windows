@@ -1,7 +1,7 @@
 <div align="center">
   <img src="assets/app.svg" width="128" height="128" alt="Boring Audio Player icon" />
   <h1>Boring Audio Player</h1>
-  <p>A clean, translucent popup audio player for Windows 11. No library, no playlists, no install — just open a track and it closes when playback ends.</p>
+  <p>A clean, translucent popup audio player for Windows 11. No library, no install — just open a track (or a quick selection / playlist) and it closes when playback ends.</p>
   <p>
     <a href="https://github.com/ajay230ps/Boring-Audio-Player-Windows/releases/latest"><img src="https://img.shields.io/github/v/release/ajay230ps/Boring-Audio-Player-Windows?style=flat-square&label=release" alt="Release" /></a>
     <img src="https://img.shields.io/badge/platform-Windows%2011%20x64-0078D4?style=flat-square" alt="Platform" />
@@ -15,20 +15,20 @@
 
 ## Features
 
-- **No bloat, no install:** Opens instantly as a portable Windows 11 popup window — no library scanning, playlists, or background services.
+- **No bloat, no install:** Opens instantly as a portable Windows 11 popup window — no library scanning, persistent playlists, or background services.
 - **Plays almost anything:** Powered by `libmpv` (FFmpeg + WASAPI) in isolated audio-only mode (`FLAC`, `ALAC`, `Opus`, `MP3`, `AAC`, `OGG`, `WAV`, `MKA`, `AC3/EAC3`, `DTS`, `APE`, `WavPack`, and more) without touching your global `mpv.conf`.
 - **Native Windows 11 Acrylic UI:** Compact `384 × 200` translucent card using Windows 11's native Acrylic backdrop (`DWMSBT_TRANSIENTWINDOW`), rounded corners, Per-Monitor V2 DPI scaling, automatic Light/Dark mode (plus right-click toggle), and Pixel Blue accents.
-- **Crisp Typography:** Uses Windows 11's built-in **Segoe UI Variable** (`Display` for titles, `Text` for artist/album metadata and the quality badge) paired with **IBM Plex Sans Condensed** (falling back to **Consolas**) for technical details, timestamps, speed, and `±10s`.
-- **Technical Details + Centered Quality Badge:** Shows technical audio specs (`FLAC · 16-bit · 44.1 kHz · 960 kbps`) directly under the artist/album line, and an Apple Music-style quality badge with custom vector icons (flowing wave for Lossless/Hi-Res, double-D for Dolby/Atmos, 5.1 ring for DTS, beamed note for High Quality, single note for Standard) (`Hi-Res Lossless`, `Lossless`, `Dolby Atmos`, `Dolby`, `DTS`, `High Quality`, `Standard`) center-aligned between the seekbar and Play/Pause button.
+- **Technical Details + Centered Quality Badge:** Shows audio specs (`FLAC · 16-bit · 44.1 kHz · 960 kbps`) directly under the artist/album line, plus a center-aligned quality badge with custom vector icons (continuous 3-crest wave for Lossless/Hi-Res Lossless, double-D for Dolby/Dolby Atmos, 5.1 ring for DTS, beamed note for High Quality, single note for Standard) between the seekbar and Play/Pause button.
+- **Lightweight In-Memory Queue & `.m3u`/`.m3u8` Support:** Select multiple audio files in File Explorer, drag-and-drop multiple tracks onto the card, or open an `.m3u` / `.m3u8` playlist (relative and UTF-8 paths supported) to play them sequentially without creating temporary files. A subtle **`1/N`** counter pill appears beside the technical details when the queue has 2 or more tracks.
 - **Unconstrained floating sliders:** Click **Speed** (`0.25×`–`2.0×`) or **Volume** to reveal floating horizontal sliders that extend freely outside the card edges without stealing focus.
-- **Clean lifecycle:** Auto-closes when the track finishes, supports single-instance handoff (opening another file replaces the current track), and accepts drag-and-drop.
+- **Clean lifecycle:** Auto-closes when playback finishes, supports single-instance handoff (burst launches within 800 ms enqueue; later launches replace the queue), and accepts drag-and-drop.
 - **Windows media integration:** Displays cover art, metadata, and playback timeline in Windows 11 Quick Settings and works with hardware media keys (SMTC).
 
 ## Usage
 
 1. Download **`BoringAudioPlayer-win64-portable.zip`** from the [Releases](https://github.com/ajay230ps/Boring-Audio-Player-Windows/releases/latest) page and extract it to a permanent folder.
-2. Double-click **`Register_OpenWith.bat`** to add Boring Audio Player to Windows 11's **Open with** menu (no admin rights required).
-3. Right-click any audio file in File Explorer → **Open with** → **Boring Audio Player**.
+2. Double-click **`Register_OpenWith.bat`** to add Boring Audio Player to Windows 11's **Open with** menu for audio files and `.m3u` / `.m3u8` playlists (no admin rights required).
+3. Right-click any audio file, multi-selection, or `.m3u`/`.m3u8` playlist in File Explorer → **Open with** → **Boring Audio Player**.
 
 To cleanly remove it from **Open with** and the Start Menu, run **`Unregister_OpenWith.bat`**.
 
@@ -38,6 +38,7 @@ To cleanly remove it from **Open with** and the Start Menu, run **`Unregister_Op
 | :--- | :--- |
 | `Space` | Play / Pause |
 | `Left` / `Right` | Seek `-10s` / `+10s` |
+| `N` / `P` | Next / Previous track in queue |
 | `Up` / `Down` or Mouse Wheel | Volume `+5%` / `-5%` |
 | `[` / `]` | Playback Speed `-0.25×` / `+0.25×` (`0.25×`–`2.0×`) |
 | `Backspace` (or Right-Click Speed) | Reset Playback Speed to `1.0×` |
@@ -45,11 +46,7 @@ To cleanly remove it from **Open with** and the Start Menu, run **`Unregister_Op
 | `Ctrl+O` | Open another audio file |
 | Right-Click Card | Switch System / Dark / Light theme |
 | `Esc` / `Alt+F4` | Close popover / Close player immediately |
-| Drag & Drop | Drop any audio file onto the card to play it |
-
-## Bundled Fonts (Optional)
-
-The player automatically loads any `.ttf` or `.otf` font placed in `assets/fonts/` (copied to `fonts/` next to `BoringAudioPlayer.exe` during build) using `FR_PRIVATE` — no system install required. Drop **IBM Plex Sans Condensed** (`IBMPlexSansCondensed-Regular.ttf`, `IBMPlexSansCondensed-Medium.ttf`, `IBMPlexSansCondensed-SemiBold.ttf`) into `assets/fonts/` before building to bundle it portably; otherwise it falls back to `IBM Plex Mono` → `Consolas`.
+| Drag & Drop | Drop one or more audio files or `.m3u`/`.m3u8` playlists onto the card |
 
 ## Credits
 
